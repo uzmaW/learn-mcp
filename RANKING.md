@@ -1,4 +1,4 @@
-# 🏆 All Pakistan FDE and AI-Native Startup Founders Ranking
+# 🏆 Official All Pakistan FDE and AI-Native Startup Founders Ranking
 
 **As of December 8, 2026, 12:00 PM (PKT).** Results from **The Examination Board**.
 
