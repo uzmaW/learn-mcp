@@ -1,8 +1,32 @@
 # 🏆 Official All Pakistan FDE and AI-Native Startup Founders Ranking
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/ranking-hero-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="assets/ranking-hero-light.png">
+  <img src="assets/ranking-hero-light.png" alt="Official All Pakistan FDE and AI-Native Startup Founders Ranking. Build real AI products, earn your rank, and get chosen by clients, startups and employers: get deployed, launch your startup, get hired. A trophy above a podium: your name belongs here. Pakistan's go-to directory of top AI talent." width="100%">
+</picture>
+
 **As of December 8, 2026, 1:35 PM (PKT).** Results from **The Examination Board**.
 
-This is one consolidated ranking for the Panaversity programs. It lists the learners whose submissions have been graded. So far only **Build and Sell MCP Apps: The CCDV-F Bootcamp Part I** has graded submissions, so every learner below comes from this bootcamp. Results from the other Panaversity programs will be added to this ranking as their submissions are graded.
+This is one consolidated ranking. It will be based on:
+
+- the grade for **[Build and Sell MCP Apps: The CCDV-F Bootcamp Part I](README.md)** (this bootcamp);
+- the grade for **[Build and Sell Self Improving AI Workers: The CCDV-F Bootcamp Part II](https://github.com/panaversity/learn-self-improving-workers)**;
+- the grade for **[The AI-Native Founders Academy](https://github.com/panaversity/learn-ai-native-startup)**;
+- scores in the Claude certification exams (such as CCDV-F) and the Panaversity certification exams (such as PCDV-F).
+
+## What the ranking is for
+
+Panaversity will use this ranking to choose:
+
+- **Forward Deployed Engineers (FDEs)** to deploy to its clients, and
+- **AI-native startup founders** whose startups it will work with.
+
+**Employers:** this page is Pakistan's go-to directory of top AI talent. Every learner listed has built and deployed real AI products, step by step, in a public GitHub repository, and each name links to that learner's GitHub profile, where you can see their work.
+
+Your rank is how you show what you can build. To see what the FDE role asks of you, read [How to Become a Forward Deployed Engineer](docs/becoming-an-fde.md).
+
+So far only Part I has graded submissions, so the grades below are Part I grades. Results from Part II, the Founders Academy and the certification exams will be added as they come in.
 
 Each fork was reviewed step by step and graded out of 1000. The table shows the grade in each learner's feedback letter, the marks added back for missing defence and demo videos (see [One rule for everyone](#how-the-ranking-works)), and the ranking grade, which is the two added together.
 
@@ -37,7 +61,6 @@ The first list shared on December 8 used some grades that did not match the lett
 - **One rule for everyone.** Two of the letters issued did not count the project defence and demo videos, while the others did. So that every learner is ranked on the same rule, this ranking leaves out the deduction for missing videos for everyone. The table shows the grade in your letter, the marks added back, and the ranking grade. The defences are still required: a milestone step does not pass without its defence, and the Board still expects you to record them.
 - **Who is listed.** Every learner whose fork has been graded by The Examination Board, ranked by grade.
 - **Feedback stays private.** Each learner receives detailed feedback from The Examination Board. The reasons for each grade are in that feedback, not on this page.
-- **Fix the gaps and resubmit.** You may fix the gaps in your feedback and resubmit through the same [submission form](https://forms.gle/u1m8F7UjDJxk3J9M6). When a resubmission is graded, your grade, your rank and the date graded change here.
 - **Still building?** Keep going. Submit your fork when you have finished all 21 build steps (see [SUBMITTING.md](SUBMITTING.md)), and you will join this ranking once your fork is graded.
 
 ## Your next milestone
