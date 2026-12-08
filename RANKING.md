@@ -1,6 +1,6 @@
 # 🏆 Official All Pakistan FDE and AI-Native Startup Founders Ranking
 
-**As of December 8, 2026, 12:00 PM (PKT).** Results from **The Examination Board**.
+**As of December 8, 2026, 1:35 PM (PKT).** Results from **The Examination Board**.
 
 This ranking lists the learners whose bootcamp submissions have been graded. So far only **Build and Sell MCP Apps: The CCDV-F Bootcamp Part I** has graded submissions, so this is the ranking for this bootcamp. The other Panaversity programs will publish their own rankings once their first submissions are graded.
 
@@ -18,13 +18,15 @@ Each fork was reviewed step by step and graded out of 1000. The table shows the 
 | 8 | [Taha Shabbir](https://github.com/taha12-ok) | 825 | 0 (recorded all videos) | **825** | December 8, 2026 |
 | 9 | [Talha Ali](https://github.com/talhaali-dev) | 770 | 50 | **820** | December 8, 2026 |
 | 10 | [Quratulain Bilal](https://github.com/Quratulain-bilal) | 8/10 | 0 | **800**\* | December 1, 2026 |
-| 11 | [Syed Muhammad Abdullah Maududi](https://github.com/SaiyedAbdullah-127) | 680 | 0 (videos not counted in his letter) | **680** | December 3, 2026 |
+| 11 | [Mahad Khan](https://github.com/Mahad-Khan907) | 735 | 35 | **770** | December 8, 2026 |
+| 12 | [Muhammad Abdullah](https://github.com/abdullahN111) | 650 | 50 | **700** | December 8, 2026 |
+| 13 | [Syed Muhammad Abdullah Maududi](https://github.com/SaiyedAbdullah-127) | 680 | 0 (videos not counted in his letter) | **680** | December 3, 2026 |
 
 \* Quratulain was graded out of 10 (8/10), before the Board moved to grading out of 1000, so her ranking grade is shown as 800. Muhammad Junaid's report did not state the marks for missing videos separately, so the 50 that every other letter uses for the same gap is applied.
 
 **Special mention:** **Quratulain Bilal** was the first learner to submit the bootcamp. Read how she did it for $0 of new spending in [The Quratulain Zero-Cost AI Workflow](docs/quratulain-zero-cost-ai-workflow.md).
 
-Congratulations to all eleven. Every learner on this list built and deployed real remote MCP servers with sign-in, a multi-tenant database and a capstone. You cannot learn to drive by reading about it, and these learners learned by building.
+Congratulations to all thirteen. Every learner on this list built and deployed real remote MCP servers with sign-in, a multi-tenant database and a capstone. You cannot learn to drive by reading about it, and these learners learned by building.
 
 ## Why the ranks changed
 
