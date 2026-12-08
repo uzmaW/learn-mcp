@@ -2,7 +2,7 @@
 
 **As of December 8, 2026, 1:35 PM (PKT).** Results from **The Examination Board**.
 
-This ranking lists the learners whose bootcamp submissions have been graded. So far only **Build and Sell MCP Apps: The CCDV-F Bootcamp Part I** has graded submissions, so this is the ranking for this bootcamp. The other Panaversity programs will publish their own rankings once their first submissions are graded.
+This is one consolidated ranking for the Panaversity programs. It lists the learners whose submissions have been graded. So far only **Build and Sell MCP Apps: The CCDV-F Bootcamp Part I** has graded submissions, so every learner below comes from this bootcamp. Results from the other Panaversity programs will be added to this ranking as their submissions are graded.
 
 Each fork was reviewed step by step and graded out of 1000. The table shows the grade in each learner's feedback letter, the marks added back for missing defence and demo videos (see [One rule for everyone](#how-the-ranking-works)), and the ranking grade, which is the two added together.
 
