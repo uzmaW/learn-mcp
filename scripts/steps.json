@@ -66,6 +66,25 @@
         "create_note",
         "delete_note"
       ]
+    },
+    {
+      "id": "step-05",
+      "dir": "step-05-relational-databases",
+      "branch": "step-05-relational-databases",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "whoami",
+        "list_companies",
+        "list_company_members",
+        "list_notes",
+        "create_note",
+        "delete_note",
+        "get_sales_summary",
+        "list_orders",
+        "list_customers",
+        "list_products"
+      ]
     }
   ]
 }
