@@ -167,6 +167,26 @@
         "ingest_documents",
         "semantic_search"
       ]
+    },
+    {
+      "id": "step-10",
+      "dir": "step-10-skills-over-mcp",
+      "branch": "step-10-skills-over-mcp",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "whoami",
+        "list_notes",
+        "create_note",
+        "get_sales_summary",
+        "list_orders",
+        "create_order",
+        "get_order",
+        "ingest_documents",
+        "semantic_search",
+        "list_skills",
+        "update_company_playbook"
+      ]
     }
   ]
 }
