@@ -36,6 +36,27 @@ tools it is expected to expose. The e2e suite of a step asserts that exact tool
 list, so a step that drops or renames a tool from an earlier step fails the
 regression run.
 
+## The standalone dashboard
+
+`mcp-ui-dashboard/` is a browser client for any MCP server, including a demo
+server on `/mcp`. It has the same three layers:
+
+```bash
+cd mcp-ui-dashboard
+npm install
+npm test          # 14 unit tests: the Worker routes, the demo MCP server, the browser client
+npm run test:e2e  # 8 e2e checks: the page, the widgets, and real MCP calls
+```
+
+It is registered in `scripts/steps.json` as `mcp-ui-dashboard`, so the
+regression run covers it as well.
+
+## Regenerating the steps
+
+Steps 04 to 21 are slices of one implementation (the Stockroom server in
+`step-21-capstone-mcp-app/`). The builder that cuts and commits them lives in
+`tools/step-builder/`; see its README for the order of the scripts.
+
 ## Test data and accounts
 
 Steps 04 and later need a signed-in company. Locally the server accepts the

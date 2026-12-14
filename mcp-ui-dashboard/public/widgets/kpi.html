@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>KPI widget</title>
+    <style>
+      body { margin: 0; padding: 18px; font: 14px/1.5 system-ui, sans-serif; background: #111827; color: #e2e8f0; }
+      .metric { font-size: 34px; font-weight: 700; letter-spacing: -0.03em; }
+      .muted { color: #94a3b8; font-size: 12px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+      .tile { background: #0f172a; border: 1px solid #334155; border-radius: 12px; padding: 12px; }
+    </style>
+  </head>
+  <body>
+    <div class="grid" id="tiles"></div>
+    <script>
+      window.addEventListener("message", (event) => {
+        if (event.data?.type !== "mcp:tool-result") return;
+        const payload = event.data.payload ?? {};
+        const tiles = document.getElementById("tiles");
+        tiles.replaceChildren();
+        const entries = Object.entries(payload.kpis ?? payload);
+        for (const [label, value] of entries) {
+          const tile = document.createElement("div");
+          tile.className = "tile";
+          const name = document.createElement("div");
+          name.className = "muted";
+          name.textContent = label;
+          const amount = document.createElement("div");
+          amount.className = "metric";
+          amount.textContent = String(value);
+          tile.append(name, amount);
+          tiles.append(tile);
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MCP UI Dashboard</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main id="mcp-dashboard">
+      <header>
+        <h1>MCP UI Dashboard <small>standalone browser client for any MCP server</small></h1>
+        <span id="status">Connecting…</span>
+      </header>
+
+      <section class="panel" aria-label="MCP server">
+        <label for="server-url">MCP server</label>
+        <input id="server-url" type="url" spellcheck="false" placeholder="https://example.com/mcp">
+        <label for="server-token">Bearer token</label>
+        <input id="server-token" type="password" spellcheck="false" placeholder="optional">
+        <button id="connect" type="button">Connect</button>
+      </section>
+
+      <section id="messages" aria-live="polite">
+        <article class="message">
+          <div class="label">Dashboard</div>
+          <pre>Point this page at any MCP server, then call its tools from the browser. The settings stay in this browser only.</pre>
+        </article>
+      </section>
+
+      <form id="chat-form">
+        <textarea id="message" required placeholder="e.g. What are the sales numbers this month?" aria-label="Message for the MCP server"></textarea>
+        <button id="send" type="submit">Send</button>
+      </form>
+
+      <div class="actions" aria-label="Quick actions">
+        <button type="button" data-tool="dashboard_summary" data-prompt="Show the sales summary.">Summary</button>
+        <button type="button" data-tool="dashboard_orders" data-prompt="List the recent orders.">Orders</button>
+        <button type="button" data-tool="dashboard_events" data-prompt="List the recent events.">Events</button>
+        <button type="button" data-tool="whoami" data-prompt="Who am I connected as?">Identity</button>
+      </div>
+
+      <section class="panel" aria-label="Tools">
+        <h2>Tools</h2>
+        <div id="tool-list"></div>
+      </section>
+
+      <section class="panel" aria-label="Widget preview">
+        <h2>Widget <span id="widget-caption" class="muted"></span></h2>
+        <iframe id="widget-frame" title="MCP App widget" hidden></iframe>
+      </section>
+
+      <details>
+        <summary>Connection details</summary>
+        <pre id="connection">Not connected yet.</pre>
+      </details>
+
+      <noscript>This dashboard needs JavaScript for the interactive UI.</noscript>
+    </main>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

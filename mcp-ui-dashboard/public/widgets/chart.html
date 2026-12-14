@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Chart widget</title>
+    <style>
+      body { margin: 0; padding: 18px; font: 13px/1.5 system-ui, sans-serif; background: #111827; color: #e2e8f0; }
+      .bars { display: flex; align-items: flex-end; gap: 10px; height: 180px; }
+      .bar { flex: 1; background: #6366f1; border-radius: 6px 6px 0 0; min-height: 4px; position: relative; }
+      .bar span { position: absolute; top: -18px; left: 0; right: 0; text-align: center; color: #94a3b8; font-size: 11px; }
+      .labels { display: flex; gap: 10px; margin-top: 6px; }
+      .labels div { flex: 1; text-align: center; color: #94a3b8; font-size: 11px; }
+    </style>
+  </head>
+  <body>
+    <div class="bars" id="bars"></div>
+    <div class="labels" id="labels"></div>
+    <script>
+      window.addEventListener("message", (event) => {
+        if (event.data?.type !== "mcp:tool-result") return;
+        const series = event.data.payload?.series ?? [];
+        const bars = document.getElementById("bars");
+        const labels = document.getElementById("labels");
+        bars.replaceChildren();
+        labels.replaceChildren();
+        const max = Math.max(1, ...series.map((point) => point.value));
+        for (const point of series) {
+          const bar = document.createElement("div");
+          bar.className = "bar";
+          bar.style.height = `${Math.round((point.value / max) * 100)}%`;
+          const value = document.createElement("span");
+          value.textContent = String(point.value);
+          bar.append(value);
+          bars.append(bar);
+          const label = document.createElement("div");
+          label.textContent = point.label;
+          labels.append(label);
+        }
+      });
+    </script>
+  </body>
+</html>

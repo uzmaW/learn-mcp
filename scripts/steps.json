@@ -496,6 +496,20 @@
         "get_plan_usage",
         "upgrade_plan"
       ]
+    },
+    {
+      "id": "mcp-ui-dashboard",
+      "dir": "mcp-ui-dashboard",
+      "branch": "mcp-ui-dashboard",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "ask",
+        "dashboard_events",
+        "dashboard_orders",
+        "dashboard_summary",
+        "whoami"
+      ]
     }
   ]
 }
