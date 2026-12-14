@@ -464,6 +464,38 @@
         "get_plan_usage",
         "upgrade_plan"
       ]
+    },
+    {
+      "id": "step-21",
+      "dir": "step-21-capstone-mcp-app",
+      "branch": "step-21-capstone-mcp-app",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "whoami",
+        "list_notes",
+        "create_note",
+        "get_sales_summary",
+        "list_orders",
+        "create_order",
+        "get_order",
+        "ingest_documents",
+        "semantic_search",
+        "list_skills",
+        "create_draft_order",
+        "import_orders",
+        "get_import_status",
+        "start_sales_report",
+        "get_report_status",
+        "list_reports",
+        "subscribe_events",
+        "list_recent_events",
+        "list_audit_log",
+        "server_metrics",
+        "get_dashboard",
+        "get_plan_usage",
+        "upgrade_plan"
+      ]
     }
   ]
 }
