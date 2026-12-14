@@ -149,6 +149,24 @@
         "semantic_search",
         "list_knowledge_documents"
       ]
+    },
+    {
+      "id": "step-09",
+      "dir": "step-09-generative-ui-mcp-apps",
+      "branch": "step-09-generative-ui-mcp-apps",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "whoami",
+        "list_notes",
+        "create_note",
+        "get_sales_summary",
+        "list_orders",
+        "create_order",
+        "get_order",
+        "ingest_documents",
+        "semantic_search"
+      ]
     }
   ]
 }
