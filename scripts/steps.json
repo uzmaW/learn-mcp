@@ -1,0 +1,12 @@
+{
+  "steps": [
+    {
+      "id": "step-00",
+      "dir": "step-00-readiness-check",
+      "branch": "step-00-readiness-check",
+      "unit": "npm test",
+      "e2e": null,
+      "tools": []
+    }
+  ]
+}
