@@ -7,6 +7,17 @@
       "unit": "npm test",
       "e2e": null,
       "tools": []
+    },
+    {
+      "id": "step-01",
+      "dir": "step-01-hello-world",
+      "branch": "step-01-hello-world",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "get_time",
+        "greet"
+      ]
     }
   ]
 }
