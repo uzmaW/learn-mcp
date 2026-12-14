@@ -210,6 +210,29 @@
         "clear_draft_order",
         "finalize_draft_order"
       ]
+    },
+    {
+      "id": "step-12",
+      "dir": "step-12-queues",
+      "branch": "step-12-queues",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "whoami",
+        "list_notes",
+        "create_note",
+        "get_sales_summary",
+        "list_orders",
+        "create_order",
+        "get_order",
+        "ingest_documents",
+        "semantic_search",
+        "list_skills",
+        "create_draft_order",
+        "get_draft_order",
+        "import_orders",
+        "get_import_status"
+      ]
     }
   ]
 }
