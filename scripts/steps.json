@@ -127,6 +127,28 @@
         "create_order",
         "get_order"
       ]
+    },
+    {
+      "id": "step-08",
+      "dir": "step-08-semantic-search-pgvector",
+      "branch": "step-08-semantic-search-pgvector",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "whoami",
+        "list_notes",
+        "create_note",
+        "delete_note",
+        "get_sales_summary",
+        "list_orders",
+        "list_customers",
+        "list_products",
+        "create_order",
+        "get_order",
+        "ingest_documents",
+        "semantic_search",
+        "list_knowledge_documents"
+      ]
     }
   ]
 }
