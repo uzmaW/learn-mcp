@@ -50,6 +50,22 @@
       "prompts": [
         "summarize_notes"
       ]
+    },
+    {
+      "id": "step-04",
+      "dir": "step-04-auth",
+      "branch": "step-04-auth",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "whoami",
+        "list_companies",
+        "list_company_members",
+        "list_notes",
+        "get_note",
+        "create_note",
+        "delete_note"
+      ]
     }
   ]
 }

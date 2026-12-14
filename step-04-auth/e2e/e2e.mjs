@@ -1,0 +1,99 @@
+import {
+  assert,
+  assertEqual,
+  callTool,
+  createReporter,
+  listTools,
+  rpc,
+  toolText,
+} from "./harness.mjs";
+
+const COMPANY = `e2e-${Date.now()}`;
+const DEV_HEADERS = {
+  authorization: "Bearer test-token",
+  "x-dev-company": COMPANY,
+  "x-dev-user": "alice",
+  "x-dev-role": "owner",
+};
+
+export async function run(baseUrl) {
+  const reporter = createReporter();
+
+  await reporter.checkAsync("the service root describes the server", async () => {
+    const response = await fetch(`${baseUrl}/`);
+    assertEqual(response.status, 200, "status");
+    const body = await response.json();
+    assert(body.mcp === "/mcp", "the root should point at /mcp");
+  });
+
+  await reporter.checkAsync("an unauthenticated MCP call is refused", async () => {
+    const response = await fetch(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
+    });
+    assertEqual(response.status, 401, "status");
+  });
+
+  await reporter.checkAsync("the protected resource metadata is published", async () => {
+    const response = await fetch(`${baseUrl}/.well-known/oauth-protected-resource`);
+    assertEqual(response.status, 200, "status");
+    const body = await response.json();
+    assert(Array.isArray(body.scopes_supported), "scopes_supported should be a list");
+  });
+
+  await reporter.checkAsync("sign-up creates a company and a token", async () => {
+    const response = await fetch(`${baseUrl}/api/auth/sign-up`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        email: `e2e-${Date.now()}@example.test`,
+        password: "correct horse battery",
+        name: "E2E Owner",
+      }),
+    });
+    assertEqual(response.status, 201, "status");
+    const body = await response.json();
+    assert(body.token?.length > 20, "a session token should be returned");
+    assert(body.company?.id, "a company should be created");
+  });
+
+  await reporter.checkAsync("tools/list exposes the Stockroom tools", async () => {
+    const tools = await listTools(baseUrl, { headers: DEV_HEADERS });
+    for (const expected of [
+      "whoami",
+      "list_companies",
+      "list_company_members",
+      "list_notes",
+      "get_note",
+      "create_note",
+      "delete_note",
+    ]) {
+      assert(tools.includes(expected), `tools/list should include ${expected}`);
+    }
+  });
+
+  await reporter.checkAsync("whoami returns the signed-in company", async () => {
+    const result = await callTool(baseUrl, "whoami", {}, { headers: DEV_HEADERS });
+    assertEqual(result.structuredContent?.companyId, COMPANY, "company");
+  });
+
+  await reporter.checkAsync("a note can be created, listed and deleted", async () => {
+    const created = await callTool(
+      baseUrl,
+      "create_note",
+      { customer: "E2E Customer", title: "Call", body: "Ring twice", tag: "sales" },
+      { headers: DEV_HEADERS },
+    );
+    assert(created.isError === undefined, "create_note should not error");
+    const noteId = created.structuredContent?.note?.id ?? "";
+    assert(noteId.length > 0, "the note should have an id");
+    const listed = await callTool(baseUrl, "list_notes", {}, { headers: DEV_HEADERS });
+    const notes = listed.structuredContent?.notes ?? [];
+    assert(notes.some((note) => note.id === noteId), "the note should be listed");
+    const removed = await callTool(baseUrl, "delete_note", { id: noteId }, { headers: DEV_HEADERS });
+    assert(removed.isError === undefined, "delete_note should not error");
+  });
+
+  return reporter.finish();
+}
