@@ -18,6 +18,19 @@
         "get_time",
         "greet"
       ]
+    },
+    {
+      "id": "step-02",
+      "dir": "step-02-tool-design",
+      "branch": "step-02-tool-design",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "create_note",
+        "delete_note",
+        "get_note",
+        "list_notes"
+      ]
     }
   ]
 }
