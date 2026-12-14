@@ -287,6 +287,35 @@
         "list_reports",
         "generate_sales_report"
       ]
+    },
+    {
+      "id": "step-15",
+      "dir": "step-15-events",
+      "branch": "step-15-events",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "whoami",
+        "list_notes",
+        "create_note",
+        "get_sales_summary",
+        "list_orders",
+        "create_order",
+        "get_order",
+        "ingest_documents",
+        "semantic_search",
+        "list_skills",
+        "create_draft_order",
+        "import_orders",
+        "get_import_status",
+        "start_sales_report",
+        "get_report_status",
+        "list_reports",
+        "subscribe_events",
+        "unsubscribe_events",
+        "list_subscriptions",
+        "list_recent_events"
+      ]
     }
   ]
 }
