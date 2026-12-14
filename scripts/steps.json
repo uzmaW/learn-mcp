@@ -187,6 +187,29 @@
         "list_skills",
         "update_company_playbook"
       ]
+    },
+    {
+      "id": "step-11",
+      "dir": "step-11-durable-objects",
+      "branch": "step-11-durable-objects",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "whoami",
+        "list_notes",
+        "create_note",
+        "get_sales_summary",
+        "list_orders",
+        "create_order",
+        "get_order",
+        "ingest_documents",
+        "semantic_search",
+        "list_skills",
+        "create_draft_order",
+        "get_draft_order",
+        "clear_draft_order",
+        "finalize_draft_order"
+      ]
     }
   ]
 }
