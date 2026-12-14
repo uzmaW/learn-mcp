@@ -66,7 +66,7 @@ export async function rpc(baseUrl, method, params = {}, options = {}) {
       : typeof params.name === "string"
         ? params.name
         : undefined);
-  const response = await fetch(`${baseUrl}/mcp`, {
+  const response = await fetch(`${baseUrl}/api/mcp`, {
     method: "POST",
     headers: rpcHeaders({ method, name, ...headers }),
     body: rpcBody(id, method, params),
@@ -108,11 +108,11 @@ export function applyMigrations(cwd) {
   return result.stdout ?? "";
 }
 
-export async function waitForServer(baseUrl, timeoutMs = 90_000) {
+export async function waitForServer(baseUrl, timeoutMs = 90_000, path = "/health") {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      await fetch(`${baseUrl}/mcp`, {
+      await fetch(`${baseUrl}${path}`, {
         method: "GET",
         signal: AbortSignal.timeout(5_000),
       });

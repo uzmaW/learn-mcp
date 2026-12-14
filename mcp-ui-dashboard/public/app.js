@@ -47,7 +47,7 @@ export async function readJsonRpc(response) {
 
 export class McpClient {
   constructor({
-    url = "",
+    url = "/api/mcp",
     token = "",
     fetchImpl = (...args) => fetch(...args),
   } = {}) {
@@ -119,6 +119,12 @@ export function widgetUri(result) {
   return meta["ui/resourceUri"] ?? meta["openai/outputTemplate"] ?? null;
 }
 
+export function widgetName(uri) {
+  if (!uri) return null;
+  const match = /^ui:\/\/[^/]+\/(.*?)(?:\.html)?$/.exec(uri);
+  return match ? match[1] : null;
+}
+
 export function schemaFields(schema) {
   const properties = schema?.properties ?? {};
   const required = new Set(Array.isArray(schema?.required) ? schema.required : []);
@@ -128,6 +134,41 @@ export function schemaFields(schema) {
     description: definition?.description ?? "",
     required: required.has(name),
   }));
+}
+
+/**
+ * Map a question to the tool of the server that can answer it. The dashboard
+ * does not guess arguments: the tool decides what it needs.
+ */
+export function routeQuestion(message, tools) {
+  const lower = message.toLowerCase();
+  const has = (name) => tools.some((tool) => tool.name === name);
+  if (lower.includes("event")) {
+    return has("list_recent_events") ? { name: "list_recent_events", args: {} } : null;
+  }
+  if (lower.includes("order")) {
+    return has("list_orders") ? { name: "list_orders", args: { limit: 10 } } : null;
+  }
+  if (lower.includes("report")) {
+    return has("generate_sales_report") ? { name: "generate_sales_report", args: {} } : null;
+  }
+  if (lower.includes("plan") || lower.includes("usage") || lower.includes("billing")) {
+    return has("get_plan_usage") ? { name: "get_plan_usage", args: {} } : null;
+  }
+  if (lower.includes("who") || lower.includes("identity")) {
+    return has("whoami") ? { name: "whoami", args: {} } : null;
+  }
+  if (lower.includes("search") || lower.includes("document") || lower.includes("knowledge")) {
+    return has("semantic_search")
+      ? { name: "semantic_search", args: { query: message, minScore: 0.3 } }
+      : null;
+  }
+  if (lower.includes("sales") || lower.includes("summary") || lower.includes("revenue")) {
+    return has("get_sales_summary")
+      ? { name: "get_sales_summary", args: { year: new Date().getUTCFullYear() } }
+      : null;
+  }
+  return has("ask") ? { name: "ask", args: { message } } : null;
 }
 
 const state = {
@@ -178,7 +219,7 @@ function readSettings() {
   const urlField = $("server-url");
   const tokenField = $("server-token");
   const settings = {
-    url: urlField?.value?.trim() || location.origin + "/mcp",
+    url: urlField?.value?.trim() || "/api/mcp",
     token: tokenField?.value?.trim() || "",
   };
   try {
@@ -198,38 +239,43 @@ function loadSettings() {
   }
   const urlField = $("server-url");
   const tokenField = $("server-token");
-  if (urlField) urlField.value = stored?.url || location.origin + "/mcp";
+  if (urlField) urlField.value = stored?.url || "/api/mcp";
   if (tokenField) tokenField.value = stored?.token || "";
 }
 
-function widgetUrl(uri) {
-  if (!uri) return null;
-  if (uri.startsWith("http://") || uri.startsWith("https://")) return uri;
-  const match = /^ui:\/\/[^/]+\/(.*)$/.exec(uri);
-  if (!match) return null;
-  return `/widgets/${match[1]}`;
-}
-
-function renderWidget(result) {
+async function renderWidget(result) {
   const uri = widgetUri(result);
   if (!uri) return;
-  const target = $("widget-frame");
+  const frame = $("widget-frame");
   const caption = $("widget-caption");
-  const url = widgetUrl(uri);
-  if (!target || !url) return;
-  target.hidden = false;
+  if (!frame) return;
+  const name = widgetName(uri);
+  const source = uri.startsWith("http")
+    ? uri
+    : name
+      ? `/api/widgets/${name}.html`
+      : null;
+  if (!source) return;
+  frame.hidden = false;
   if (caption) caption.textContent = uri;
-  target.src = url;
-  target.addEventListener(
-    "load",
-    () => {
-      target.contentWindow?.postMessage(
-        { type: "mcp:tool-result", payload: result.structuredContent ?? {} },
-        "*",
-      );
-    },
-    { once: true },
-  );
+  try {
+    const response = await fetch(source);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const html = await response.text();
+    frame.srcdoc = html;
+    frame.addEventListener(
+      "load",
+      () => {
+        frame.contentWindow?.postMessage(
+          { type: "mcp:tool-result", payload: result.structuredContent ?? {} },
+          "*",
+        );
+      },
+      { once: true },
+    );
+  } catch (error) {
+    appendMessage("Widget", `Could not load ${uri}: ${error?.message ?? error}`, "error");
+  }
 }
 
 function renderTools(tools) {
@@ -268,7 +314,7 @@ async function runTool(tool) {
     const result = await state.client.callTool(tool.name, args);
     const parsed = toolResultToText(result);
     appendMessage(tool.name, parsed.text, parsed.isError ? "error" : "");
-    renderWidget(result);
+    await renderWidget(result);
   } catch (error) {
     appendMessage("Error", error?.message ?? String(error), "error");
   } finally {
@@ -287,7 +333,11 @@ async function connect() {
     setStatus(`Connected · ${state.tools.length} tools`);
     const connection = $("connection");
     if (connection) {
-      connection.textContent = JSON.stringify({ url: settings.url, tools: state.tools.map((tool) => tool.name) }, null, 2);
+      connection.textContent = JSON.stringify(
+        { url: settings.url, tools: state.tools.map((tool) => tool.name) },
+        null,
+        2,
+      );
     }
   } catch (error) {
     setStatus("Not connected");
@@ -307,14 +357,22 @@ async function submit(message) {
       const result = await state.app.callServerTool({ name: "ask", arguments: { message: clean } });
       const parsed = toolResultToText(result);
       appendMessage("Assistant", parsed.text, parsed.isError ? "error" : "");
-      renderWidget(result);
+      await renderWidget(result);
       return;
     }
     if (!state.client) throw new Error("No MCP server is configured.");
-    const result = await state.client.callTool("ask", { message: clean });
+    const route = routeQuestion(clean, state.tools);
+    if (!route) {
+      appendMessage(
+        "Assistant",
+        "No tool of this server answers that. Pick one from the tool list.",
+      );
+      return;
+    }
+    const result = await state.client.callTool(route.name, route.args);
     const parsed = toolResultToText(result);
-    appendMessage("Assistant", parsed.text, parsed.isError ? "error" : "");
-    renderWidget(result);
+    appendMessage(route.name, parsed.text, parsed.isError ? "error" : "");
+    await renderWidget(result);
   } catch (error) {
     appendMessage("Error", error?.message ?? String(error), "error");
   } finally {
@@ -325,10 +383,7 @@ async function submit(message) {
 
 async function connectHost() {
   if (window.parent === window) return;
-  if (!App) {
-    setStatus("Bridge unavailable");
-    return;
-  }
+  if (!App) return;
   try {
     const app = new App({ name: "mcp-ui-dashboard", version: "0.1.0" }, {}, { autoResize: true });
     state.app = app;

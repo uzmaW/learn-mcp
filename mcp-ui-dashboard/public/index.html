@@ -15,7 +15,7 @@
 
       <section class="panel" aria-label="MCP server">
         <label for="server-url">MCP server</label>
-        <input id="server-url" type="url" spellcheck="false" placeholder="https://example.com/mcp">
+        <input id="server-url" type="text" spellcheck="false" placeholder="/api/mcp (the gateway) or an MCP server URL">
         <label for="server-token">Bearer token</label>
         <input id="server-token" type="password" spellcheck="false" placeholder="optional">
         <button id="connect" type="button">Connect</button>
@@ -24,7 +24,7 @@
       <section id="messages" aria-live="polite">
         <article class="message">
           <div class="label">Dashboard</div>
-          <pre>Point this page at any MCP server, then call its tools from the browser. The settings stay in this browser only.</pre>
+          <pre>This dashboard reads the real Stockroom MCP server through the gateway on /api/mcp. The server and token fields are only needed for a direct connection to another MCP server.</pre>
         </article>
       </section>
 
@@ -34,9 +34,9 @@
       </form>
 
       <div class="actions" aria-label="Quick actions">
-        <button type="button" data-tool="dashboard_summary" data-prompt="Show the sales summary.">Summary</button>
-        <button type="button" data-tool="dashboard_orders" data-prompt="List the recent orders.">Orders</button>
-        <button type="button" data-tool="dashboard_events" data-prompt="List the recent events.">Events</button>
+        <button type="button" data-tool="get_sales_summary" data-prompt="Show the sales summary.">Summary</button>
+        <button type="button" data-tool="list_orders" data-prompt="List the recent orders.">Orders</button>
+        <button type="button" data-tool="list_recent_events" data-prompt="List the recent events.">Events</button>
         <button type="button" data-tool="whoami" data-prompt="Who am I connected as?">Identity</button>
       </div>
 

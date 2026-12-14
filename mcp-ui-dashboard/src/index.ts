@@ -1,209 +1,236 @@
-import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import * as z from "zod/v4";
-
 export interface Env {
   ASSETS: Fetcher;
+  MCP_UPSTREAM_URL?: string;
+  MCP_UPSTREAM_TOKEN?: string;
+  MCP_UPSTREAM_AUDIENCE?: string;
+  MCP_CACHE_TTL?: string;
 }
 
-const WIDGETS = {
-  kpi: "ui://stockroom/kpi.html",
-  table: "ui://stockroom/table.html",
-  chart: "ui://stockroom/chart.html",
-} as const;
+export interface GatewayConfig {
+  url: string;
+  token: string;
+  audience: string;
+  cacheTtl: number;
+}
 
-const MONTHLY = [
-  { label: "Jan", value: 18400 },
-  { label: "Feb", value: 22100 },
-  { label: "Mar", value: 19800 },
-  { label: "Apr", value: 27600 },
-  { label: "May", value: 31200 },
-  { label: "Jun", value: 28900 },
-];
+export type FetchLike = (
+  input: string,
+  init?: { method?: string; headers?: Record<string, string>; body?: string },
+) => Promise<Response>;
 
-const ORDERS = [
-  { id: "ord_1041", customer: "Northwind", totalCents: 12900, status: "completed" },
-  { id: "ord_1042", customer: "Initech", totalCents: 8450, status: "completed" },
-  { id: "ord_1043", customer: "Globex", totalCents: 21100, status: "completed" },
-  { id: "ord_1044", customer: "Umbrella", totalCents: 5600, status: "pending" },
-];
-
-const EVENTS = [
-  { type: "order.created", at: "2026-01-06T09:12:00.000Z" },
-  { type: "sales.threshold_reached", at: "2026-01-06T09:13:00.000Z" },
-  { type: "orders.imported", at: "2026-01-06T09:15:00.000Z" },
-];
-
-function widgetMeta(widget: keyof typeof WIDGETS): Record<string, unknown> {
+export function upstreamConfig(env: Env): GatewayConfig {
   return {
-    "ui/resourceUri": WIDGETS[widget],
-    "openai/outputTemplate": WIDGETS[widget],
+    url: env.MCP_UPSTREAM_URL ?? "https://stockroom-sales.meenathemes.workers.dev/mcp",
+    token: env.MCP_UPSTREAM_TOKEN ?? "",
+    audience: env.MCP_UPSTREAM_AUDIENCE ?? "",
+    cacheTtl: Number(env.MCP_CACHE_TTL ?? 30),
   };
 }
 
-export function createDashboardServer(env: Env): McpServer {
-  const mcp = new McpServer(
-    { name: "mcp-ui-dashboard", version: "0.1.0" },
-    {
-      instructions:
-        "A tiny demo server for the standalone MCP UI dashboard. It answers with structured data and MCP App widget metadata.",
-    },
-  );
+export function requestHeaders(
+  request: Request,
+  config: GatewayConfig,
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    accept: "application/json, text/event-stream",
+    "mcp-protocol-version": request.headers.get("mcp-protocol-version") ?? "2026-07-28",
+  };
+  const method = request.headers.get("mcp-method");
+  if (method) headers["mcp-method"] = method;
+  const name = request.headers.get("mcp-name");
+  if (name) headers["mcp-name"] = name;
+  const forwarded = request.headers.get("authorization");
+  const token = forwarded?.replace(/^Bearer\s+/i, "") || config.token;
+  if (token) headers.authorization = `Bearer ${token}`;
+  return headers;
+}
 
-  mcp.registerTool(
-    "dashboard_summary",
-    {
-      title: "Sales summary",
-      description: "Return the demo sales summary with a KPI widget.",
-      inputSchema: z.object({}),
-    },
-    (async () => ({
-      content: [
-        {
-          type: "text" as const,
-          text: "Demo sales summary: 148000 cents booked over 6 months, 4 open orders.",
-        },
-      ],
-      structuredContent: {
-        kpis: {
-          revenueCents: 148000,
-          orders: 4,
-          averageOrderCents: 37000,
-        },
-        series: MONTHLY,
-      },
-      _meta: widgetMeta("kpi"),
-    })) as never,
-  );
-
-  mcp.registerTool(
-    "dashboard_orders",
-    {
-      title: "Recent orders",
-      description: "Return the demo orders with a table widget.",
-      inputSchema: z.object({}),
-    },
-    (async () => ({
-      content: [{ type: "text" as const, text: "Returned 4 demo orders." }],
-      structuredContent: { rows: ORDERS },
-      _meta: widgetMeta("table"),
-    })) as never,
-  );
-
-  mcp.registerTool(
-    "dashboard_events",
-    {
-      title: "Recent events",
-      description: "Return the demo events with a chart widget.",
-      inputSchema: z.object({}),
-    },
-    (async () => ({
-      content: [{ type: "text" as const, text: "Returned 3 demo events." }],
-      structuredContent: {
-        series: MONTHLY.map((point) => ({ label: point.label, value: point.value })),
-      },
-      _meta: widgetMeta("chart"),
-    })) as never,
-  );
-
-  mcp.registerTool(
-    "ask",
-    {
-      title: "Ask",
-      description: "Answer a question with the demo data. Used by the dashboard chat box.",
-      inputSchema: z.object({ message: z.string().min(1) }),
-    },
-    (async ({ message }: { message: string }) => {
-      const lower = message.toLowerCase();
-      if (lower.includes("order")) {
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: `There are ${ORDERS.length} demo orders. The largest is ${ORDERS[2].customer} at ${ORDERS[2].totalCents} cents.`,
-            },
-          ],
-          structuredContent: { rows: ORDERS },
-          _meta: widgetMeta("table"),
-        };
-      }
-      if (lower.includes("event")) {
-        return {
-          content: [
-            {
-              type: "text" as const,
-              text: `The demo stream recorded ${EVENTS.length} events, starting with ${EVENTS[0].type}.`,
-            },
-          ],
-          structuredContent: { rows: EVENTS },
-          _meta: widgetMeta("table"),
-        };
-      }
-      return {
-        content: [
-          {
-            type: "text" as const,
-            text: `Demo answer for "${message}": the demo company booked ${MONTHLY.reduce((sum, month) => sum + month.value, 0)} cents over ${MONTHLY.length} months.`,
-          },
-        ],
-        structuredContent: {
-          kpis: {
-            revenueCents: MONTHLY.reduce((sum, month) => sum + month.value, 0),
-            months: MONTHLY.length,
-          },
-        },
-        _meta: widgetMeta("kpi"),
-      };
-    }) as never,
-  );
-
-  mcp.registerTool(
-    "whoami",
-    {
-      title: "Who am I",
-      description: "Return the identity of the current MCP session.",
-      inputSchema: z.object({}),
-    },
-    (async () => ({
-      content: [{ type: "text" as const, text: "Connected to the demo MCP UI dashboard server." }],
-      structuredContent: { server: "mcp-ui-dashboard", mode: "demo" },
-    })) as never,
-  );
-
-  for (const [name, uri] of Object.entries(WIDGETS)) {
-    mcp.registerResource(
-      `dashboard-${name}`,
-      uri,
-      {
-        title: `Dashboard ${name}`,
-        description: `Dashboard ${name} MCP App widget`,
-        mimeType: "text/html;profile=mcp-app",
-      },
-      async () => ({
-        contents: [
-          {
-            uri,
-            mimeType: "text/html;profile=mcp-app",
-            text: `<!doctype html><html lang="en"><body><h1>${name}</h1><p>Widget resource ${uri}.</p></body></html>`,
-          },
-        ],
-      }),
+export async function forwardRpc(
+  request: Request,
+  env: Env,
+  fetchImpl: FetchLike = fetch as FetchLike,
+): Promise<Response> {
+  const config = upstreamConfig(env);
+  if (!config.url) {
+    return Response.json(
+      { error: "no_upstream", message: "MCP_UPSTREAM_URL is not set." },
+      { status: 503 },
     );
   }
+  const body = await request.text();
+  const upstream = await fetchImpl(config.url, {
+    method: "POST",
+    headers: requestHeaders(request, config),
+    body,
+  });
+  const payload = await upstream.text();
+  const headers = new Headers();
+  const contentType = upstream.headers.get("content-type");
+  if (contentType) headers.set("content-type", contentType);
+  headers.set("cache-control", "no-store");
+  return new Response(payload, { status: upstream.status, headers });
+}
 
-  void env;
-  return mcp;
+export async function rpcCall(
+  config: GatewayConfig,
+  method: string,
+  params: Record<string, unknown>,
+  fetchImpl: FetchLike = fetch as FetchLike,
+): Promise<Record<string, unknown>> {
+  const response = await fetchImpl(config.url, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+      "mcp-protocol-version": "2026-07-28",
+      "mcp-method": method,
+      ...(typeof params.name === "string" ? { "mcp-name": params.name } : {}),
+      ...(typeof params.uri === "string" ? { "mcp-name": params.uri } : {}),
+      ...(config.token ? { authorization: `Bearer ${config.token}` } : {}),
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method,
+      params: {
+        ...params,
+        _meta: {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientInfo": { name: "mcp-ui-dashboard", version: "0.1.0" },
+          "io.modelcontextprotocol/clientCapabilities": {},
+        },
+      },
+    }),
+  });
+  const raw = await response.text();
+  const contentType = response.headers.get("content-type") ?? "";
+  const frames = contentType.includes("text/event-stream")
+    ? raw
+        .split("\n")
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.slice("data:".length).trim())
+        .filter(Boolean)
+    : [raw];
+  for (const frame of frames.reverse()) {
+    try {
+      const parsed = JSON.parse(frame) as Record<string, unknown>;
+      if ("result" in parsed) return (parsed.result ?? {}) as Record<string, unknown>;
+      if ("error" in parsed) {
+        throw new Error(
+          String((parsed.error as { message?: string })?.message ?? "MCP error"),
+        );
+      }
+    } catch (error) {
+      if (error instanceof SyntaxError) continue;
+      throw error;
+    }
+  }
+  throw new Error(`No JSON-RPC result from ${method} (HTTP ${response.status})`);
+}
+
+export async function aggregateDashboard(
+  env: Env,
+  fetchImpl: FetchLike = fetch as FetchLike,
+): Promise<unknown> {
+  const config = upstreamConfig(env);
+  const empty: Record<string, unknown> = {};
+  const [summary, orders, events, plan] = await Promise.all([
+    rpcCall(config, "tools/call", { name: "get_sales_summary", arguments: {} }, fetchImpl).catch(
+      () => empty,
+    ),
+    rpcCall(config, "tools/call", { name: "list_orders", arguments: { limit: 10 } }, fetchImpl).catch(
+      () => empty,
+    ),
+    rpcCall(config, "tools/call", { name: "list_recent_events", arguments: {} }, fetchImpl).catch(
+      () => empty,
+    ),
+    rpcCall(config, "tools/call", { name: "get_plan_usage", arguments: {} }, fetchImpl).catch(
+      () => empty,
+    ),
+  ]);
+  return {
+    summary: summary.structuredContent ?? summary,
+    orders: orders.structuredContent ?? orders,
+    events: events.structuredContent ?? events,
+    plan: plan.structuredContent ?? plan,
+    upstream: config.url,
+  };
+}
+
+export async function widgetHtml(
+  env: Env,
+  name: string,
+  fetchImpl: FetchLike = fetch as FetchLike,
+): Promise<string | null> {
+  const config = upstreamConfig(env);
+  const uri = `ui://stockroom/${name}.html`;
+  try {
+    const result = await rpcCall(config, "resources/read", { uri }, fetchImpl);
+    const contents = (result.contents ?? []) as Array<{ text?: string; blob?: string }>;
+    return contents[0]?.text ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function createGateway(env: Env, fetchImpl: FetchLike = fetch as FetchLike) {
+  return {
+    async fetch(request: Request): Promise<Response> {
+      const url = new URL(request.url);
+
+      if (url.pathname === "/api/mcp") {
+        return forwardRpc(request, env, fetchImpl);
+      }
+
+      if (url.pathname === "/api/dashboard" && request.method === "GET") {
+        try {
+          return Response.json(await aggregateDashboard(env, fetchImpl));
+        } catch (error) {
+          return Response.json(
+            {
+              error: "upstream_error",
+              message: error instanceof Error ? error.message : String(error),
+            },
+            { status: 502 },
+          );
+        }
+      }
+
+      if (url.pathname.startsWith("/api/widgets/") && request.method === "GET") {
+        const name = url.pathname.slice("/api/widgets/".length).replace(/\.html$/, "");
+        const html = await widgetHtml(env, name, fetchImpl);
+        if (!html) {
+          return Response.json({ error: "not_found", widget: name }, { status: 404 });
+        }
+        return new Response(html, {
+          headers: {
+            "content-type": "text/html; charset=utf-8",
+            "content-security-policy": "frame-ancestors 'self'",
+          },
+        });
+      }
+
+      if (url.pathname === "/api/config" && request.method === "GET") {
+        const config = upstreamConfig(env);
+        return Response.json({
+          upstream: config.url,
+          audience: config.audience,
+          cacheTtl: config.cacheTtl,
+        });
+      }
+
+      if (url.pathname === "/health") {
+        return Response.json({ ok: true, service: "mcp-ui-dashboard" });
+      }
+
+      return env.ASSETS.fetch(request);
+    },
+  };
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    if (url.pathname === "/mcp") {
-      const handler = createMcpHandler(() => createDashboardServer(env));
-      return handler.fetch(request);
-    }
-    if (url.pathname === "/health") {
-      return Response.json({ ok: true, server: "mcp-ui-dashboard" });
-    }
-    return env.ASSETS.fetch(request);
+    return createGateway(env).fetch(request);
   },
 };

@@ -6,7 +6,11 @@ export default defineConfig({
     cloudflareTest({
       wrangler: { configPath: "./wrangler.jsonc" },
       miniflare: {
-        bindings: {},
+        bindings: {
+          MCP_UPSTREAM_URL: "https://stockroom.example/mcp",
+          MCP_UPSTREAM_TOKEN: "test-token",
+          MCP_CACHE_TTL: "30",
+        },
       },
     }),
   ],

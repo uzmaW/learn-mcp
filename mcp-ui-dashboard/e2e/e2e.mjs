@@ -16,6 +16,7 @@ export async function run(baseUrl) {
     const html = await response.text();
     assert(html.includes("MCP UI Dashboard"), "the shell should carry the dashboard title");
     assert(html.includes('id="server-url"'), "the shell should carry the server field");
+    assert(html.includes("get_sales_summary"), "the shell should offer the real Stockroom tools");
   });
 
   await reporter.checkAsync("the browser client is served", async () => {
@@ -24,51 +25,62 @@ export async function run(baseUrl) {
     const script = await response.text();
     assert(script.includes("class McpClient"), "the client should ship the MCP client");
     assert(script.includes("mcp-protocol-version"), "the client should send the protocol version");
-  });
-
-  await reporter.checkAsync("the widget documents are served", async () => {
-    for (const name of ["kpi", "table", "chart"]) {
-      const response = await fetch(`${baseUrl}/widgets/${name}.html`);
-      assertEqual(response.status, 200, `${name} status`);
-      const html = await response.text();
-      assert(html.includes("mcp:tool-result"), `${name} should listen for tool results`);
-    }
+    assert(script.includes("/api/mcp"), "the client should default to the gateway");
   });
 
   await reporter.checkAsync("the health endpoint answers", async () => {
     const response = await fetch(`${baseUrl}/health`);
     assertEqual(response.status, 200, "status");
     const body = await response.json();
-    assertEqual(body.server, "mcp-ui-dashboard", "server");
+    assertEqual(body.service, "mcp-ui-dashboard", "service");
   });
 
-  await reporter.checkAsync("the demo MCP server lists its tools", async () => {
+  await reporter.checkAsync("the configuration names the upstream server", async () => {
+    const response = await fetch(`${baseUrl}/api/config`);
+    assertEqual(response.status, 200, "status");
+    const body = await response.json();
+    assert(body.upstream.includes("/mcp"), "the upstream should be an MCP endpoint");
+  });
+
+  await reporter.checkAsync("the gateway lists the real Stockroom tools", async () => {
     const tools = await listTools(baseUrl);
-    for (const expected of ["dashboard_summary", "dashboard_orders", "dashboard_events", "ask", "whoami"]) {
+    for (const expected of ["get_sales_summary", "list_orders", "list_recent_events", "whoami"]) {
       assert(tools.includes(expected), `tools/list should include ${expected}`);
     }
   });
 
-  await reporter.checkAsync("a tool call returns widget metadata", async () => {
-    const result = await callTool(baseUrl, "dashboard_summary", {});
-    assert(result.structuredContent?.kpis?.revenueCents > 0, "the summary should carry numbers");
-    assertEqual(
-      result._meta?.["ui/resourceUri"],
-      "ui://stockroom/kpi.html",
-      "widget uri",
-    );
-  });
-
-  await reporter.checkAsync("the chat tool answers a question", async () => {
-    const result = await callTool(baseUrl, "ask", { message: "how many orders are there?" });
-    assert(result.isError === undefined, "ask should not error");
+  await reporter.checkAsync("the gateway calls a real Stockroom tool", async () => {
+    const result = await callTool(baseUrl, "get_sales_summary", {});
+    assert(result.isError === undefined, "get_sales_summary should not error");
     assert(
-      String(result.content?.[0]?.text ?? "").includes("demo orders"),
-      "the answer should mention the demo orders",
+      String(result.content?.[0]?.text ?? "").length > 0,
+      "the summary should come back with content",
     );
   });
 
-  await reporter.checkAsync("the widget resources are published", async () => {
+  await reporter.checkAsync("the gateway resolves a widget resource", async () => {
+    const response = await fetch(`${baseUrl}/api/widgets/kpi.html`);
+    assertEqual(response.status, 200, "status");
+    const html = await response.text();
+    assert(html.length > 0, "the widget document should not be empty");
+  });
+
+  await reporter.checkAsync("the gateway answers 404 for an unknown widget", async () => {
+    const response = await fetch(`${baseUrl}/api/widgets/does-not-exist.html`);
+    assertEqual(response.status, 404, "status");
+  });
+
+  await reporter.checkAsync("the gateway aggregates the dashboard", async () => {
+    const response = await fetch(`${baseUrl}/api/dashboard`);
+    assertEqual(response.status, 200, "status");
+    const body = await response.json();
+    assert(body.upstream, "the aggregate should name the upstream");
+    for (const key of ["summary", "orders", "events", "plan"]) {
+      assert(key in body, `the aggregate should carry ${key}`);
+    }
+  });
+
+  await reporter.checkAsync("the upstream Stockroom server publishes its widgets", async () => {
     const { body } = await rpc(baseUrl, "resources/list", {});
     if (body.error) throw new Error(`resources/list failed: ${JSON.stringify(body.error)}`);
     const resources = body.result?.resources ?? [];
