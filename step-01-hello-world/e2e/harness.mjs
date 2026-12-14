@@ -59,9 +59,16 @@ export async function readJsonRpc(response) {
 
 export async function rpc(baseUrl, method, params = {}, options = {}) {
   const { headers = {}, id = 1, toolName } = options;
+  const name =
+    toolName ??
+    (typeof params.uri === "string"
+      ? params.uri
+      : typeof params.name === "string"
+        ? params.name
+        : undefined);
   const response = await fetch(`${baseUrl}/mcp`, {
     method: "POST",
-    headers: rpcHeaders({ method, name: toolName, ...headers }),
+    headers: rpcHeaders({ method, name, ...headers }),
     body: rpcBody(id, method, params),
   });
   return { status: response.status, body: await readJsonRpc(response) };

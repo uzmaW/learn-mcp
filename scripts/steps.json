@@ -31,6 +31,25 @@
         "get_note",
         "list_notes"
       ]
+    },
+    {
+      "id": "step-03",
+      "dir": "step-03-resources-and-prompts",
+      "branch": "step-03-resources-and-prompts",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "create_note",
+        "delete_note",
+        "get_note",
+        "list_notes"
+      ],
+      "resources": [
+        "note://{id}"
+      ],
+      "prompts": [
+        "summarize_notes"
+      ]
     }
   ]
 }
