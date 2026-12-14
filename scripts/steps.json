@@ -85,6 +85,27 @@
         "list_customers",
         "list_products"
       ]
+    },
+    {
+      "id": "step-06",
+      "dir": "step-06-neon-production",
+      "branch": "step-06-neon-production",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e",
+      "tools": [
+        "whoami",
+        "list_companies",
+        "list_company_members",
+        "list_notes",
+        "create_note",
+        "delete_note",
+        "get_sales_summary",
+        "list_orders",
+        "list_customers",
+        "list_products",
+        "create_order",
+        "get_order"
+      ]
     }
   ]
 }
