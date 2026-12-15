@@ -1,0 +1,230 @@
+================================================================================
+SESSION SUMMARY - Stockroom MCP platform, distributed units, CORS + OAuth
+Date: 2026-12-15
+Repo worked in: /mnt/workingdir/piaic_projects/mcp-learn-done  (branch: mcp-ui-dashboard)
+Second repo:    /mnt/workingdir/piaic_projects/claw              (branch: learn-mcp)
+================================================================================
+
+1. OBJECTIVE
+--------------------------------------------------------------------------------
+- Finish the dashboard pivot: the standalone MCP UI dashboard must read the
+  REAL Stockroom MCP server, not a demo server.
+- Answer the design question: can CORS live beside OAuth in claw, and should
+  mcp-learn-done hold every gateway, the Stockroom server, CORS, OAuth and the
+  claw client as independent working units of a distributed system?
+
+2. THE CORS + OAUTH ANSWER (the decision that shaped the work)
+--------------------------------------------------------------------------------
+- CORS and OAuth are orthogonal, not alternatives.
+    * OAuth answers "who may call this and what may they do?" - the server
+      still checks the bearer token, signature, issuer, audience, expiry and
+      scopes on every call.
+    * CORS answers "may a browser on this origin read the answer?" - without
+      the headers the browser hides an answer the server was willing to give.
+    * The dangerous mistake is treating CORS as authentication. It is not.
+      A wildcard allow-origin does not leak data: the browser still cannot
+      attach the victim's Authorization header without a preflight, and the
+      server still rejects an absent or invalid token. What CORS does change
+      is which origins may send credentials and read responses, so the allow
+      list is a security decision.
+- This platform uses both in the right places:
+    * Stockroom MCP server + edge gateway answer the preflight for the origins
+      in ALLOWED_ORIGINS and add CORS headers to every response. Unknown
+      origin -> 403 and no allow-origin header. No wildcard anywhere.
+    * The Stockroom MCP server validates the OAuth token itself (JWKS
+      signature check, introspection as fallback), so it is safe when reached
+      directly, without the gateway.
+    * The edge gateway validates the token before the request reaches the
+      server, so an anonymous or rate-limited request costs no server run.
+    * The dashboard is a BFF: the browser calls the dashboard's own origin,
+      the dashboard calls upstream with a service token, the token never
+      reaches the page.
+
+3. WHAT WAS BUILT
+--------------------------------------------------------------------------------
+3.1 Dashboard pivot (mcp-learn-done/mcp-ui-dashboard) - commit 83635b6
+- src/index.ts rewritten as a stateless MCP gateway:
+    GET/POST /api/mcp        -> forwards JSON-RPC upstream (keeps mcp-method,
+                                mcp-name, mcp-protocol-version; prefers the
+                                browser's Authorization, else MCP_UPSTREAM_TOKEN)
+    GET  /api/dashboard      -> aggregates get_sales_summary + list_orders +
+                                list_recent_events + get_plan_usage in one call
+    GET  /api/widgets/<name> -> resolves ui://stockroom/<name>.html through
+                                resources/read and returns iframe-ready HTML
+    GET  /api/config         -> upstream, audience, cache ttl
+    GET  /health             -> { ok, service }
+    else                     -> static assets
+- public/app.js rewritten: gateway by default (/api/mcp), intent router
+  (event->list_recent_events, order->list_orders, report->generate_sales_report,
+  plan->get_plan_usage, who->whoami, search->semantic_search, sales->
+  get_sales_summary, else ask), widget iframe via postMessage mcp:tool-result,
+  MCP Apps host bridge retained.
+- public/index.html quick actions now use the real tool names.
+- public/widgets/{chart,kpi,table}.html DELETED on purpose (user confirmed):
+  the real server owns the widgets now.
+- wrangler.jsonc: run_worker_first now ["/api/*", "/health"] - without it the
+  static assets shadowed every gateway route (the SPA fallback answered).
+- test/dashboard.test.ts: 19 tests. The gateway logic is dependency injected
+  (createGateway(env, fetchImpl)) because this plugin version has no
+  fetchMock export; the browser client is imported from public/app.js.
+- e2e now boots step-21 as the real upstream on 8821 and the gateway on 8830,
+  10 checks: tools/list, a real tools/call, widget resolution, 404 for an
+  unknown widget, the aggregate, the resources/list of the real server.
+
+3.2 The platform as independent units (mcp-learn-done/platform) - commits
+    4e3af9f, e945fc2, f4e6ff2
+- platform/packages/contracts/src/index.ts - the ONE definition of the shared
+  names: MCP envelope headers, tool names, ui:// widget URIs, error codes,
+  CORS header names and allowed request headers, OAuth paths and scopes.
+- platform/scripts/sync-contracts.mjs + check-contracts.mjs - the units stay
+  independent (each carries its own src/contracts.ts copy, no cross-imports)
+  and a drift check fails when a copy diverges. Same idea as an OpenAPI lint.
+- platform/services/auth-server - OAuth 2.1 authorization server:
+  /authorize (PKCE S256, registered redirect_uri, state),
+  /token (authorization_code + client_credentials + refresh_token, client
+  secret stored as a SHA-256 hash, constant-time compare),
+  /jwks (RS256 key generated once and kept in D1),
+  /introspect (RFC 7662 style), /.well-known/oauth-authorization-server,
+  /.well-known/oauth-protected-resource, /health. 12 tests.
+- platform/services/edge-gateway - API gateway:
+  CORS (allowlist, preflight 204/403, Vary: Origin, expose headers),
+  OAuth validation (JWKS RS256 verification, introspection fallback, issuer,
+  audience, expiry, scope mcp:tools), fixed-window rate limit in KV with an
+  in-memory port for tests, x-request-id in and out, one JSON log line per
+  request, WWW-Authenticate with resource_metadata on 401. 15 tests.
+- platform/services/stockroom-mcp - the Stockroom server as its own
+  deployable unit (ported from step-21): added src/cors.ts and src/oauth.ts,
+  the OAuth bearer path in src/auth.ts, the preflight and the CORS headers in
+  src/index.ts. 72 tests (64 ported + 8 new).
+- platform/clients/claw-client - the claw unit: an MCP client and a CLI that
+  takes a client-credentials token and calls the gateway. 7 tests.
+- platform/e2e - boots auth-server (8840), stockroom-mcp (8821), edge-gateway
+  (8850) and the dashboard (8830), then drives the real chain. 12 checks:
+  token issued, tools/list and tools/call through the gateway, 401 without a
+  token, CORS preflight allowed and refused, the Stockroom server refusing an
+  anonymous call, the dashboard reaching the gateway, the claw client listing
+  and calling tools, the widget through the chain.
+- platform/docs/architecture.md - the system map, the unit table, the CORS vs
+  OAuth section, the system patterns table (API gateway, BFF, ports and
+  adapters, JWKS/introspection, contract first + drift check, service binding
+  or URL, stateless MCP handler, edge rate limiting, structured observability,
+  health checks, graceful degradation), the trust boundaries, the shared
+  contract, the three request paths, the local run book and the deployment
+  notes.
+- platform/README.md - the layout, the unit table, the commands, the rules.
+- scripts/steps.json - five new regression entries (platform-auth-server,
+  platform-edge-gateway, platform-stockroom-mcp, platform-claw-client,
+  platform).
+- scripts/regression.mjs - each step now gets its own worktree path
+  (join(workdir, step.id)); the old path (step.dir) collided, because
+  "platform/services/..." creates "platform" first and the "platform" entry
+  then failed with "already exists" and was skipped.
+
+3.3 CORS in claw's real Stockroom server (uncommitted, per the rule)
+- claw/services/stockroom/src/cors.ts (new): allowedOrigins(), originAllowed()
+  (no Origin header = not a browser = allowed), corsHeaders(), withCors(),
+  preflightResponse().
+- claw/services/stockroom/src/index.ts: OPTIONS handled before any auth;
+  /mcp and /api/* refuse a browser call from an origin outside the allow list
+  with 403 (MCP DNS-rebinding protection); every response carries the CORS
+  headers.
+- claw/services/stockroom/src/types.ts: ALLOWED_ORIGINS added to AppEnv.
+- claw/services/stockroom/wrangler.jsonc: ALLOWED_ORIGINS for production and
+  staging (the worker's own origin).
+- claw/services/stockroom/vitest.config.ts: ALLOWED_ORIGINS binding for tests.
+- claw/services/stockroom/test/cors.test.ts (new): 5 tests - preflight for an
+  allowed origin (204 + allow-origin + allow-headers containing mcp-name),
+  preflight from an unknown origin (403), a browser call from an unknown
+  origin (403), CORS headers on the service response, and a request without an
+  Origin header left alone.
+- claw tests: the 5 new CORS tests pass and the other 10 files (50 tests)
+  pass. The 11 failures in test/semantic-search.test.ts are PRE-EXISTING: they
+  come from the uncommitted pgvector work already in the working tree
+  (services/stockroom/src/lib/pgvector.ts, test/semantic-search.test.ts) and
+  fail identically with the CORS change stashed. Verified by stash/pop.
+
+4. COMMITS (mcp-learn-done, branch mcp-ui-dashboard)
+--------------------------------------------------------------------------------
+83635b6  mcp-ui-dashboard: point the dashboard at the real Stockroom MCP server
+4e3af9f  platform: add the Stockroom platform as independent units
+e945fc2  platform: make the end-to-end run install the units it boots
+f4e6ff2  regression: give every step its own worktree path
+(earlier: 325f826 dashboard standalone, 24ac659 step-21 capstone, steps 00-21)
+Nothing was committed in claw.
+
+5. TEST RESULTS AT THE END OF THE SESSION
+--------------------------------------------------------------------------------
+- mcp-ui-dashboard: 19 unit + 10 e2e, green.
+- platform/services/auth-server: 12 unit, green.
+- platform/services/edge-gateway: 15 unit, green.
+- platform/services/stockroom-mcp: 72 unit, green.
+- platform/clients/claw-client: 7 unit, green.
+- platform e2e: 12/12 checks, green.
+- node scripts/regression.mjs --all: green for all 28 entries
+  (step-00..step-21, mcp-ui-dashboard, the five platform entries).
+- claw/services/stockroom: 5 new CORS tests + 50 other tests green;
+  11 pre-existing semantic-search failures (see 3.3).
+
+6. HOW TO RUN EVERYTHING
+--------------------------------------------------------------------------------
+# one unit
+cd platform/services/auth-server && npm install && npm run dev   # :8840
+cd platform/services/edge-gateway && npm install && npm run dev  # :8850
+cd platform/services/stockroom-mcp && npm install && npm run dev # :8821
+cd mcp-ui-dashboard && npm install && npm run dev                # :8830
+
+# the whole chain, with the OAuth issuer wired in
+platform/services/stockroom-mcp:
+  npm run dev -- --var OAUTH_ISSUER:http://127.0.0.1:8840 \
+                 --var OAUTH_AUDIENCE:http://127.0.0.1:8840 \
+                 --var ALLOWED_ORIGINS:http://127.0.0.1:8830
+platform/services/edge-gateway:
+  npm run dev -- --var UPSTREAM_URL:http://127.0.0.1:8821/mcp \
+                 --var OAUTH_ISSUER:http://127.0.0.1:8840 \
+                 --var OAUTH_AUDIENCE:http://127.0.0.1:8840 \
+                 --var ALLOWED_ORIGINS:http://127.0.0.1:8830
+mcp-ui-dashboard:
+  npm run dev -- --var MCP_UPSTREAM_URL:http://127.0.0.1:8850/mcp
+claw client:
+  cd platform/clients/claw-client && OAUTH_ISSUER=http://127.0.0.1:8840 \
+    OAUTH_CLIENT_ID=stockroom-cli OAUTH_CLIENT_SECRET=stockroom-secret \
+    npm start -- --url http://127.0.0.1:8850/mcp
+
+# the tests
+node platform/scripts/check-contracts.mjs
+cd platform && node e2e/run.mjs
+cd /mnt/workingdir/piaic_projects/mcp-learn-done && node scripts/regression.mjs --all
+
+7. GOTCHAS LEARNED
+--------------------------------------------------------------------------------
+- @cloudflare/vitest-plugin 1.10.2 has NO fetchMock export. Inject the
+  dependency instead (createGateway(env, fetchImpl)) and test the ports.
+- D1 in vitest needs readD1Migrations + applyD1Migrations in a setup file,
+  otherwise every query fails with a 500.
+- A base64url helper must accept a string as well as bytes, or the JWT
+  payload is garbage and decodeClaims returns null.
+- SELF.fetch follows redirects: the /authorize 302 was followed to the
+  callback and came back as "404 unknown route". Use { redirect: "manual" }.
+- A stored client-secret hash must be compared directly (sha256(secret) ==
+  stored), not hashed twice.
+- publicJwks must create the signing key first, or it returns an empty set.
+- Static assets with not_found_handling single-page-application answer every
+  unknown /api/* path: the Worker's run_worker_first must list "/api/*".
+- The MCP server rejects a request without the _meta envelope, so a hand-made
+  request needs params._meta with the protocol version and the client info.
+- git worktree paths must be unique per step (use the step id), or nested
+  dirs collide and the entry is skipped.
+
+8. OPEN ITEMS / NEXT MOVES
+--------------------------------------------------------------------------------
+- Decide whether to commit the claw CORS change, and whether to add the
+  dashboard's deployed origin to claw's ALLOWED_ORIGINS.
+- The deployed claw Stockroom still needs a real OAuth bearer token to be
+  called from a browser; the platform's own auth server is the local stand-in.
+- The auth server's /authorize auto-approves the resource owner (demo mode):
+  a real sign-in and consent screen still has to be built.
+- The uncommitted pgvector work in claw (semantic search) is still failing its
+  11 tests and needs its own fix.
+- The platform units are not yet deployed; service bindings (gateway ->
+  stockroom, stockroom -> auth) should replace the URLs in production.
+================================================================================
