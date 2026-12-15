@@ -43,6 +43,17 @@ export default {
       return withCors(preflightResponse(request, cors), request, cors);
     }
 
+    if (url.pathname === "/health") {
+      return respond(
+        Response.json({
+          ok: true,
+          service: "stockroom-mcp",
+          issuer: env.OAUTH_ISSUER ?? null,
+          now: new Date().toISOString(),
+        }),
+      );
+    }
+
     if (url.pathname === "/") {
       return respond(
         Response.json({
