@@ -1,7 +1,7 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { applyMigrations, startDevServer } from "./harness.mjs";
+import { applyMigrations, ensureInstalled, startDevServer } from "./harness.mjs";
 import { run } from "./checks.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -14,6 +14,15 @@ const gatewayPort = Number(process.env.E2E_GATEWAY_PORT ?? 8850);
 const dashboardPort = Number(process.env.E2E_DASHBOARD_PORT ?? 8830);
 
 const issuer = `http://127.0.0.1:${authPort}`;
+
+for (const unit of [
+  resolve(platformRoot, "services/auth-server"),
+  resolve(platformRoot, "services/edge-gateway"),
+  resolve(platformRoot, "services/stockroom-mcp"),
+  resolve(repoRoot, "mcp-ui-dashboard"),
+]) {
+  ensureInstalled(unit);
+}
 
 applyMigrations(resolve(platformRoot, "services/auth-server"));
 applyMigrations(resolve(platformRoot, "services/stockroom-mcp"));

@@ -1,4 +1,6 @@
 import { spawn, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
 export function rpcHeaders({ method, name, token, origin } = {}) {
   return {
@@ -68,6 +70,20 @@ export async function rpc(url, method, params = {}, options = {}) {
     body: rpcBody(1, method, params),
   });
   return { status: response.status, body: await readJsonRpc(response) };
+}
+
+export function ensureInstalled(cwd) {
+  if (existsSync(join(cwd, "node_modules"))) return;
+  const result = spawnSync("npm", ["install", "--no-audit", "--no-fund"], {
+    cwd,
+    encoding: "utf8",
+    env: { ...process.env, CI: "1" },
+  });
+  if (result.status !== 0) {
+    throw new Error(
+      `Could not install dependencies in ${cwd}:\n${result.stdout ?? ""}${result.stderr ?? ""}`,
+    );
+  }
 }
 
 export function applyMigrations(cwd) {

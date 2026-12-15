@@ -1,0 +1,11 @@
+{
+  "name": "stockroom-platform",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node scripts/check-contracts.mjs",
+    "test:e2e": "node e2e/run.mjs",
+    "test:all": "npm test && npm run test:e2e"
+  }
+}
