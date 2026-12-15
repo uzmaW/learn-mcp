@@ -498,6 +498,27 @@
       ]
     },
     {
+      "id": "step-22",
+      "dir": "step-22-know-the-exam",
+      "branch": "step-22-know-the-exam",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e"
+    },
+    {
+      "id": "step-23",
+      "dir": "step-23-revise-weak-domains",
+      "branch": "step-23-revise-weak-domains",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e"
+    },
+    {
+      "id": "step-24",
+      "dir": "step-24-timed-practice",
+      "branch": "step-24-timed-practice",
+      "unit": "npm test",
+      "e2e": "npm run test:e2e"
+    },
+    {
       "id": "mcp-ui-dashboard",
       "dir": "mcp-ui-dashboard",
       "branch": "mcp-ui-dashboard",
