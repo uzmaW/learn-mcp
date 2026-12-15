@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "stockroom-edge-gateway",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "upload_source_maps": true,
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "UPSTREAM_URL": "http://127.0.0.1:8821/mcp",
+    "OAUTH_ISSUER": "http://127.0.0.1:8840",
+    "OAUTH_AUDIENCE": "http://127.0.0.1:8840",
+    "ALLOWED_ORIGINS": "http://127.0.0.1:8830",
+    "RATE_LIMIT_PER_MINUTE": "120"
+  },
+  "kv_namespaces": [
+    {
+      "binding": "RATE_LIMIT_KV",
+      "id": "stockroom-rate-limit"
+    }
+  ]
+}

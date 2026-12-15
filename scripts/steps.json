@@ -510,6 +510,37 @@
         "dashboard_summary",
         "whoami"
       ]
+    },
+    {
+      "id": "platform-auth-server",
+      "dir": "platform/services/auth-server",
+      "branch": "mcp-ui-dashboard",
+      "unit": "npm test"
+    },
+    {
+      "id": "platform-edge-gateway",
+      "dir": "platform/services/edge-gateway",
+      "branch": "mcp-ui-dashboard",
+      "unit": "npm test"
+    },
+    {
+      "id": "platform-stockroom-mcp",
+      "dir": "platform/services/stockroom-mcp",
+      "branch": "mcp-ui-dashboard",
+      "unit": "npm test"
+    },
+    {
+      "id": "platform-claw-client",
+      "dir": "platform/clients/claw-client",
+      "branch": "mcp-ui-dashboard",
+      "unit": "npm test"
+    },
+    {
+      "id": "platform",
+      "dir": "platform",
+      "branch": "mcp-ui-dashboard",
+      "unit": "node scripts/check-contracts.mjs",
+      "e2e": "node e2e/run.mjs"
     }
   ]
 }
