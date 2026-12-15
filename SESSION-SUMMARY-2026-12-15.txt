@@ -227,4 +227,65 @@ cd /mnt/workingdir/piaic_projects/mcp-learn-done && node scripts/regression.mjs 
   11 tests and needs its own fix.
 - The platform units are not yet deployed; service bindings (gateway ->
   stockroom, stockroom -> auth) should replace the URLs in production.
+
+9. LATER ON 2026-12-15: STEPS 22-24 AND THE LIVE PLATFORM
+--------------------------------------------------------------------------------
+A. Steps 22 to 24 (the exam-preparation toolkits) are done.
+- step-22-know-the-exam: src/exam.ts (blueprint, parsers, scorer, report),
+  src/practice.ts, src/score-cli.ts, 10 unit tests, 7 e2e checks.
+- step-23-revise-weak-domains: src/exam.ts, src/drills.ts (six fault
+  drills), src/planner.ts, src/pace.ts, src/plan-cli.ts, 8 unit tests,
+  5 e2e checks.
+- step-24-timed-practice: src/exam.ts, src/sitting.ts, src/gate.ts,
+  src/gate-cli.ts, 9 unit tests, 5 e2e checks against both real mocks.
+- Each step has its own NOTES.md, its own branch (off step-21) and its own
+  entry in scripts/steps.json. The full regression is green for all 28
+  entries.
+- Two bugs worth remembering: the gate CLI split the sitting name wrong
+  (split on "=" once, then split the rest on ":"), and the e2e sheet helper
+  made every answer wrong when wrongEvery was 0.
+
+B. The platform is live. The addresses:
+- auth server    https://stockroom-auth-server.meenathemes.workers.dev
+- stockroom MCP  https://stockroom-mcp-server.meenathemes.workers.dev/mcp
+- edge gateway   https://stockroom-edge-gateway.meenathemes.workers.dev/mcp
+- dashboard API  https://learn-mcp-ui-dashboard.meenathemes.workers.dev
+- dashboard shell (Cloudflare Pages)
+                 https://mcp-ui-dashboard.meenathemes.workers.dev
+- The resources: D1 stockroom-mcp and stockroom-auth-server, KV CACHE and
+  RATE_LIMIT_KV, the two queues, the two Durable Objects, the workflow.
+- The demo data lives in the company "internal-service"; the seed is
+  platform/services/stockroom-mcp/scripts/seed-demo.sql.
+- The secrets SERVICE_TOKEN and MCP_UPSTREAM_TOKEN are set as Worker
+  secrets, never in a file.
+- The runbook is platform/docs/deployment.md.
+
+C. The big lesson of the deployment: a worker cannot fetch a workers.dev
+  address from inside a worker. Every such call comes back as
+  "404 error code: 1042", even when the same URL works from curl. The fix
+  is a service binding:
+- the gateway -> the Stockroom through STOCKROOM,
+- the gateway and the Stockroom -> the auth server through AUTH,
+- the dashboard -> the gateway through MCP_GATEWAY.
+- Each unit keeps the plain fetch for local development and picks the
+  binding with usesServiceBinding(url), which is true only for a
+  workers.dev URL.
+
+D. The browser origin now has to be in ALLOWED_ORIGINS of the dashboard,
+  the gateway and the Stockroom:
+  https://mcp-ui-dashboard.meenathemes.workers.dev,
+  https://learn-mcp-ui-dashboard.meenathemes.workers.dev and
+  http://127.0.0.1:8830 for local work. No wildcard, an unknown origin
+  gets 403.
+
+E. The dashboard shell reads its endpoint from public/config.js, which
+  npm run deploy:pages writes (scripts/write-pages-config.mjs). The shell
+  and the API are served by the same Pages project, so the shell can call
+  its own origin; the separate API worker stays available for a
+  cross-origin setup and for the CORS story.
+
+F. Verified live: tools/list and tools/call through the gateway with the
+  service token, the same with a real OAuth client_credentials token (the
+  JWKS check runs through the AUTH binding), the CORS preflight from the
+  Pages origin, the dashboard aggregate and the chart widget.
 ================================================================================
