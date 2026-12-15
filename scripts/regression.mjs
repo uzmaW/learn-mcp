@@ -77,7 +77,7 @@ if (runAll) {
   try {
     for (const step of steps) {
       if (!step.branch) continue;
-      const worktree = join(workdir, step.dir);
+      const worktree = join(workdir, step.id);
       let exists = true;
       try {
         git(["worktree", "add", "--detach", worktree, step.branch]);
