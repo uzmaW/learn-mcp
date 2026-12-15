@@ -175,3 +175,46 @@ describe("stockroom oauth", () => {
     expect(decodeClaims(token)?.sub).toBe("user-1");
   });
 });
+
+describe("stockroom service token", () => {
+  it("accepts the service token as the service company", async () => {
+    const response = await SELF.fetch("http://127.0.0.1:8821/mcp", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer service-test-token",
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-protocol-version": "2025-11-25",
+        "mcp-method": "tools/list",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/list",
+        params: {},
+      }),
+    });
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expect(text).toContain("get_sales_summary");
+  });
+
+  it("refuses an unknown service token", async () => {
+    const response = await SELF.fetch("http://127.0.0.1:8821/mcp", {
+      method: "POST",
+      headers: {
+        authorization: "Bearer not-the-service-token",
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        "mcp-method": "tools/list",
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/list",
+        params: {},
+      }),
+    });
+    expect(response.status).toBe(401);
+  });
+});

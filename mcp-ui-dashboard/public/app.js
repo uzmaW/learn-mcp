@@ -45,9 +45,17 @@ export async function readJsonRpc(response) {
   }
 }
 
+export const DEFAULT_ENDPOINT =
+  globalThis.MCP_DASHBOARD_CONFIG?.endpoint || "/api/mcp";
+
+export function apiBase(endpoint) {
+  if (!endpoint || !/^https?:\/\//i.test(endpoint)) return "";
+  return endpoint.replace(/\/api\/mcp\/?$/, "");
+}
+
 export class McpClient {
   constructor({
-    url = "/api/mcp",
+    url = DEFAULT_ENDPOINT,
     token = "",
     fetchImpl = (...args) => fetch(...args),
   } = {}) {
@@ -177,6 +185,7 @@ const state = {
   busy: false,
   client: null,
   tools: [],
+  url: DEFAULT_ENDPOINT,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -219,7 +228,7 @@ function readSettings() {
   const urlField = $("server-url");
   const tokenField = $("server-token");
   const settings = {
-    url: urlField?.value?.trim() || "/api/mcp",
+    url: urlField?.value?.trim() || DEFAULT_ENDPOINT,
     token: tokenField?.value?.trim() || "",
   };
   try {
@@ -239,7 +248,7 @@ function loadSettings() {
   }
   const urlField = $("server-url");
   const tokenField = $("server-token");
-  if (urlField) urlField.value = stored?.url || "/api/mcp";
+  if (urlField) urlField.value = stored?.url || DEFAULT_ENDPOINT;
   if (tokenField) tokenField.value = stored?.token || "";
 }
 
@@ -250,10 +259,11 @@ async function renderWidget(result) {
   const caption = $("widget-caption");
   if (!frame) return;
   const name = widgetName(uri);
+  const base = apiBase(state.url || DEFAULT_ENDPOINT);
   const source = uri.startsWith("http")
     ? uri
     : name
-      ? `/api/widgets/${name}.html`
+      ? `${base}/api/widgets/${name}.html`
       : null;
   if (!source) return;
   frame.hidden = false;
@@ -324,6 +334,7 @@ async function runTool(tool) {
 
 async function connect() {
   const settings = readSettings();
+  state.url = settings.url;
   state.client = new McpClient({ url: settings.url, token: settings.token });
   setStatus("Connecting…");
   try {

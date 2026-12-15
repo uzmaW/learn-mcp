@@ -9,6 +9,8 @@ export interface Env {
   RATE_LIMIT_KV?: KVNamespace;
   RATE_LIMIT_PER_MINUTE?: string;
   SERVICE_TOKEN?: string;
+  STOCKROOM?: Fetcher;
+  AUTH?: Fetcher;
 }
 
 export interface TokenClaims {
@@ -84,13 +86,35 @@ export async function verifyWithJwks(
   );
 }
 
+/**
+ * A deployed gateway reaches the auth server through a service binding. A
+ * worker cannot fetch a workers.dev address from inside a worker, so the
+ * binding is the way to make the call. Local development points at a local
+ * auth server, so it keeps using the plain fetch.
+ */
+export function usesServiceBinding(url: string): boolean {
+  return /^https:\/\/[^/]*\.workers\.dev(?:\/|$)/i.test(url);
+}
+
+export async function fetchAuth(
+  env: Env,
+  url: string,
+  init: { method?: string; headers?: Record<string, string>; body?: string },
+  fetchImpl: FetchLike,
+): Promise<Response> {
+  if (env.AUTH && usesServiceBinding(url)) {
+    return env.AUTH.fetch(new Request(url, init));
+  }
+  return fetchImpl(url, init);
+}
+
 export async function jwksFor(
   env: Env,
   fetchImpl: FetchLike = fetch as FetchLike,
 ): Promise<{ keys: Array<Record<string, unknown>> }> {
   const issuer = (env.OAUTH_ISSUER ?? "").replace(/\/$/, "");
   const url = env.OAUTH_JWKS_URL ?? `${issuer}/jwks`;
-  const response = await fetchImpl(url, { method: "GET" });
+  const response = await fetchAuth(env, url, { method: "GET" }, fetchImpl);
   if (!response.ok) throw new Error(`The JWKS endpoint answered ${response.status}.`);
   return (await response.json()) as { keys: Array<Record<string, unknown>> };
 }
@@ -102,11 +126,16 @@ export async function introspect(
 ): Promise<Record<string, unknown> | null> {
   const issuer = (env.OAUTH_ISSUER ?? "").replace(/\/$/, "");
   const url = env.OAUTH_INTROSPECTION_URL ?? `${issuer}/introspect`;
-  const response = await fetchImpl(url, {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ token }).toString(),
-  });
+  const response = await fetchAuth(
+    env,
+    url,
+    {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token }).toString(),
+    },
+    fetchImpl,
+  );
   if (!response.ok) return null;
   const body = (await response.json()) as Record<string, unknown>;
   return body.active === true ? body : null;

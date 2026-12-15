@@ -9,17 +9,27 @@
   "observability": {
     "enabled": true
   },
+  "services": [
+    {
+      "binding": "STOCKROOM",
+      "service": "stockroom-mcp-server"
+    },
+    {
+      "binding": "AUTH",
+      "service": "stockroom-auth-server"
+    }
+  ],
   "vars": {
-    "UPSTREAM_URL": "http://127.0.0.1:8821/mcp",
-    "OAUTH_ISSUER": "http://127.0.0.1:8840",
-    "OAUTH_AUDIENCE": "http://127.0.0.1:8840",
-    "ALLOWED_ORIGINS": "http://127.0.0.1:8830",
+    "UPSTREAM_URL": "https://stockroom-mcp-server.meenathemes.workers.dev/mcp",
+    "OAUTH_ISSUER": "https://stockroom-auth-server.meenathemes.workers.dev",
+    "OAUTH_AUDIENCE": "https://stockroom-auth-server.meenathemes.workers.dev",
+    "ALLOWED_ORIGINS": "https://mcp-ui-dashboard.meenathemes.workers.dev,https://learn-mcp-ui-dashboard.meenathemes.workers.dev,http://127.0.0.1:8830",
     "RATE_LIMIT_PER_MINUTE": "120"
   },
   "kv_namespaces": [
     {
       "binding": "RATE_LIMIT_KV",
-      "id": "stockroom-rate-limit"
+      "id": "4a724812ca2943e59b64a86a674957e2"
     }
   ]
 }

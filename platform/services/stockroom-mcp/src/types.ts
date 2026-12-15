@@ -83,6 +83,7 @@ export interface AppEnv {
   REPORTS?: Workflow<ReportParams>;
   NEON?: Hyperdrive;
   DEV_TOKEN?: string;
+  SERVICE_TOKEN?: string;
   AUTH_IDENTITY_URL?: string;
   AUTH?: Fetcher;
   AUTH_AUDIENCE?: string;

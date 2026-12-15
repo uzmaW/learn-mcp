@@ -58,10 +58,11 @@ them and renders the `ui://stockroom/*.html` widgets.
 
 | Variable | Meaning |
 | --- | --- |
-| `MCP_UPSTREAM_URL` | The Stockroom MCP endpoint (default `https://stockroom-sales.meenathemes.workers.dev/mcp`). |
+| `MCP_UPSTREAM_URL` | The MCP endpoint (default `https://stockroom-edge-gateway.meenathemes.workers.dev/mcp`). |
 | `MCP_UPSTREAM_TOKEN` | The service token the gateway uses when the browser sends none. Set it as a secret. |
 | `MCP_UPSTREAM_AUDIENCE` | The audience the upstream expects; published by `/api/config`. |
 | `MCP_CACHE_TTL` | Cache lifetime in seconds for gateway responses. |
+| `ALLOWED_ORIGINS` | The browser origins allowed to read the API, comma separated. |
 
 A token sent by the browser in `Authorization` wins over `MCP_UPSTREAM_TOKEN`,
 so a signed-in user keeps their own identity.
@@ -74,8 +75,23 @@ npm run deploy:pages  # as a Cloudflare Pages project
 ```
 
 The Worker serves `public/` as static assets and answers MCP requests on
-`/api/mcp`. The Pages deployment serves the same static files; point the
-dashboard at a remote MCP server from the browser.
+`/api/mcp`. The Pages deployment serves the same static files and the same
+API; `npm run deploy:pages` writes `public/config.js` with the endpoint the
+shell calls first.
+
+The live dashboard:
+
+| Piece | Address |
+| --- | --- |
+| The shell on Cloudflare Pages | `https://mcp-ui-dashboard.meenathemes.workers.dev` |
+| The API worker | `https://learn-mcp-ui-dashboard.meenathemes.workers.dev` |
+
+The deployed dashboard calls the gateway through the `MCP_GATEWAY` service
+binding, because a worker cannot fetch a `workers.dev` address from inside a
+worker. Local development keeps using the plain fetch.
+
+The browser origin has to be in `ALLOWED_ORIGINS` of the dashboard, the
+gateway and the Stockroom.
 
 ## Test
 

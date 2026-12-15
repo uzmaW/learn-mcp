@@ -254,3 +254,55 @@ describe("mcp ui dashboard client", () => {
     expect(routeQuestion("something else", tools)).toBeNull();
   });
 });
+
+describe("dashboard cors", () => {
+  it("answers a preflight for an allowed origin", async () => {
+    const gateway = createGateway({
+      ASSETS: { fetch: async () => new Response("asset") } as unknown as Fetcher,
+      ALLOWED_ORIGINS: "https://mcp-ui-dashboard.pages.dev",
+    });
+    const response = await gateway.fetch(
+      new Request("https://dashboard.test/api/mcp", {
+        method: "OPTIONS",
+        headers: {
+          origin: "https://mcp-ui-dashboard.pages.dev",
+          "access-control-request-method": "POST",
+        },
+      }),
+    );
+    expect(response.status).toBe(204);
+    expect(response.headers.get("access-control-allow-origin")).toBe(
+      "https://mcp-ui-dashboard.pages.dev",
+    );
+  });
+
+  it("refuses an unknown origin", async () => {
+    const gateway = createGateway({
+      ASSETS: { fetch: async () => new Response("asset") } as unknown as Fetcher,
+      ALLOWED_ORIGINS: "https://mcp-ui-dashboard.pages.dev",
+    });
+    const response = await gateway.fetch(
+      new Request("https://dashboard.test/api/config", {
+        headers: { origin: "https://evil.test" },
+      }),
+    );
+    expect(response.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("adds the allow-origin header to an api response", async () => {
+    const gateway = createGateway({
+      ASSETS: { fetch: async () => new Response("asset") } as unknown as Fetcher,
+      ALLOWED_ORIGINS: "https://mcp-ui-dashboard.pages.dev",
+    });
+    const response = await gateway.fetch(
+      new Request("https://dashboard.test/api/config", {
+        headers: { origin: "https://mcp-ui-dashboard.pages.dev" },
+      }),
+    );
+    expect(response.headers.get("access-control-allow-origin")).toBe(
+      "https://mcp-ui-dashboard.pages.dev",
+    );
+    const body = (await response.json()) as { allowedOrigins: string[] };
+    expect(body.allowedOrigins).toContain("https://mcp-ui-dashboard.pages.dev");
+  });
+});

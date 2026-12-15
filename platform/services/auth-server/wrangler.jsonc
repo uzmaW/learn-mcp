@@ -10,13 +10,13 @@
     "enabled": true
   },
   "vars": {
-    "ISSUER": "http://127.0.0.1:8840"
+    "ISSUER": "https://stockroom-auth-server.meenathemes.workers.dev"
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "stockroom-auth",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "9962f2c0-d69f-408e-b99e-9a5060a41da9",
       "migrations_dir": "migrations"
     }
   ]

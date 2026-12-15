@@ -4,7 +4,7 @@ import {
   MCP_HEADERS,
 } from "./contracts";
 import { corsConfig, preflightResponse, withCors } from "./cors";
-import { authenticate, type Env, type FetchLike } from "./oauth";
+import { authenticate, type Env, type FetchLike, usesServiceBinding } from "./oauth";
 import {
   createKvRateLimiter,
   createMemoryRateLimiter,
@@ -137,11 +137,20 @@ export function createGateway(env: Env, options: GatewayOptions = {}) {
       }
 
       const body = request.method === "GET" ? undefined : await request.text();
-      const upstream = await fetchImpl(upstreamUrl, {
-        method: request.method,
-        headers: upstreamHeaders(request, identity.subject),
-        body,
-      });
+      const upstreamRequestHeaders = upstreamHeaders(request, identity.subject);
+      const upstream = env.STOCKROOM && usesServiceBinding(upstreamUrl)
+        ? await env.STOCKROOM.fetch(
+            new Request(upstreamUrl, {
+              method: request.method,
+              headers: upstreamRequestHeaders,
+              body,
+            }),
+          )
+        : await fetchImpl(upstreamUrl, {
+            method: request.method,
+            headers: upstreamRequestHeaders,
+            body,
+          });
 
       const headers = new Headers(upstream.headers);
       headers.set(MCP_HEADERS.requestId, id);

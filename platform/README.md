@@ -5,13 +5,26 @@ server, an edge gateway with CORS, the Stockroom MCP server, the browser
 dashboard and the claw client. Each unit runs, tests and deploys on its own.
 
 Read [`docs/architecture.md`](docs/architecture.md) for the system map, the
-system patterns, the trust boundaries and the request paths.
+system patterns, the trust boundaries and the request paths. Read
+[`docs/deployment.md`](docs/deployment.md) for the live addresses, the
+resources, the secrets and the deploy order.
+
+The platform is live:
+
+| Piece | Address |
+| --- | --- |
+| Auth server | `https://stockroom-auth-server.meenathemes.workers.dev` |
+| Stockroom MCP | `https://stockroom-mcp-server.meenathemes.workers.dev/mcp` |
+| Edge gateway | `https://stockroom-edge-gateway.meenathemes.workers.dev/mcp` |
+| Dashboard API | `https://learn-mcp-ui-dashboard.meenathemes.workers.dev` |
+| Dashboard shell (Cloudflare Pages) | `https://mcp-ui-dashboard.meenathemes.workers.dev` |
 
 ## Layout
 
 ```
 platform/
   docs/architecture.md          the system design: units, patterns, boundaries
+  docs/deployment.md            the runbook: addresses, resources, deploy order
   packages/contracts/           the one definition of the shared names
   services/
     auth-server/                OAuth 2.1: authorize, token, jwks, introspect
@@ -63,3 +76,6 @@ node e2e/run.mjs
 - **Everything answers a health check.** `/health` needs no credential.
 - **Every request carries a request id.** The gateway sets `x-request-id`,
   forwards it and logs it as one JSON line.
+- **Worker to worker calls use service bindings.** A worker cannot fetch a
+  `workers.dev` address from inside a worker, so the deployed units call each
+  other through a binding and keep the plain fetch for local development.

@@ -204,6 +204,22 @@ async function remoteIdentity(
   };
 }
 
+/**
+ * A service token is a shared secret between our own services, for example
+ * the edge gateway or the dashboard. It identifies the service, not a person,
+ * so it only carries the tool scope and the service company.
+ */
+export function serviceIdentity(env: AppEnv): Identity {
+  return {
+    userId: "service:dashboard",
+    companyId: env.INTERNAL_COMPANY_ID ?? "internal-service",
+    role: "owner",
+    scopes: ["mcp:tools"],
+    clientId: "service",
+    email: "service@example.test",
+  };
+}
+
 export async function authenticate(
   request: Request,
   env: AppEnv,
@@ -214,6 +230,9 @@ export async function authenticate(
   }
   if (env.DEV_TOKEN && constantTimeEqual(token, env.DEV_TOKEN)) {
     return devIdentity(request);
+  }
+  if (env.SERVICE_TOKEN && constantTimeEqual(token, env.SERVICE_TOKEN)) {
+    return serviceIdentity(env);
   }
   if (env.DB) {
     const session = await sessionIdentity(env, token).catch(() => null);

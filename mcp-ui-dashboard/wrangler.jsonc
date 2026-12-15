@@ -9,6 +9,17 @@
   "observability": {
     "enabled": true
   },
+  "services": [
+    {
+      "binding": "MCP_GATEWAY",
+      "service": "stockroom-edge-gateway"
+    }
+  ],
+  "vars": {
+    "MCP_UPSTREAM_URL": "https://stockroom-edge-gateway.meenathemes.workers.dev/mcp",
+    "MCP_UPSTREAM_AUDIENCE": "https://stockroom-auth-server.meenathemes.workers.dev",
+    "ALLOWED_ORIGINS": "https://mcp-ui-dashboard.meenathemes.workers.dev,https://learn-mcp-ui-dashboard.meenathemes.workers.dev,http://127.0.0.1:8830"
+  },
   "assets": {
     "directory": "public",
     "binding": "ASSETS",

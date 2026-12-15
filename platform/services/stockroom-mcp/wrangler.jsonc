@@ -9,29 +9,32 @@
   "observability": {
     "enabled": true
   },
+  "services": [
+    {
+      "binding": "AUTH",
+      "service": "stockroom-auth-server"
+    }
+  ],
   "vars": {
-    "AUTH_AUDIENCE": "http://localhost/mcp",
-    "CHECKOUT_BASE_URL": "https://checkout.stripe.com"
+    "AUTH_AUDIENCE": "https://stockroom-auth-server.meenathemes.workers.dev",
+    "OAUTH_ISSUER": "https://stockroom-auth-server.meenathemes.workers.dev",
+    "OAUTH_AUDIENCE": "https://stockroom-auth-server.meenathemes.workers.dev",
+    "CHECKOUT_BASE_URL": "https://checkout.stripe.com",
+    "INTERNAL_COMPANY_ID": "internal-service",
+    "ALLOWED_ORIGINS": "https://mcp-ui-dashboard.meenathemes.workers.dev,https://learn-mcp-ui-dashboard.meenathemes.workers.dev,http://127.0.0.1:8830"
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "stockroom-mcp",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "6f0dc597-0546-44ea-96f5-2cf28372db05",
       "migrations_dir": "migrations"
     }
   ],
   "kv_namespaces": [
     {
       "binding": "CACHE",
-      "id": "learn-mcp-cache"
-    }
-  ],
-  "hyperdrive": [
-    {
-      "binding": "NEON",
-      "id": "00000000000000000000000000000000",
-      "localConnectionString": "postgresql://user:password@127.0.0.1:5432/learn_mcp"
+      "id": "67630a4c373d4c87bb171f9858c5881a"
     }
   ],
   "durable_objects": {

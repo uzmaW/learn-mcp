@@ -1,9 +1,13 @@
+import { corsConfig, preflightResponse, withCors } from "./cors";
+
 export interface Env {
   ASSETS: Fetcher;
   MCP_UPSTREAM_URL?: string;
   MCP_UPSTREAM_TOKEN?: string;
   MCP_UPSTREAM_AUDIENCE?: string;
   MCP_CACHE_TTL?: string;
+  ALLOWED_ORIGINS?: string;
+  MCP_GATEWAY?: Fetcher;
 }
 
 export interface GatewayConfig {
@@ -20,11 +24,30 @@ export type FetchLike = (
 
 export function upstreamConfig(env: Env): GatewayConfig {
   return {
-    url: env.MCP_UPSTREAM_URL ?? "https://stockroom-sales.meenathemes.workers.dev/mcp",
+    url: env.MCP_UPSTREAM_URL ?? "https://stockroom-edge-gateway.meenathemes.workers.dev/mcp",
     token: env.MCP_UPSTREAM_TOKEN ?? "",
     audience: env.MCP_UPSTREAM_AUDIENCE ?? "",
     cacheTtl: Number(env.MCP_CACHE_TTL ?? 30),
   };
+}
+
+/**
+ * A deployed dashboard calls the gateway through a service binding. A worker
+ * cannot fetch a workers.dev address from inside a worker, so the binding is
+ * the way to make the call. Local development points at a local worker, so it
+ * keeps using the plain fetch.
+ */
+export function usesServiceBinding(url: string): boolean {
+  return /^https:\/\/[^/]*\.workers\.dev(?:\/|$)/i.test(url);
+}
+
+export function upstreamFetch(
+  env: Env,
+  fetchImpl: FetchLike,
+): FetchLike {
+  if (!env.MCP_GATEWAY) return fetchImpl;
+  if (!usesServiceBinding(upstreamConfig(env).url)) return fetchImpl;
+  return (input, init) => env.MCP_GATEWAY?.fetch(input, init) as Promise<Response>;
 }
 
 export function requestHeaders(
@@ -59,7 +82,7 @@ export async function forwardRpc(
     );
   }
   const body = await request.text();
-  const upstream = await fetchImpl(config.url, {
+  const upstream = await upstreamFetch(env, fetchImpl)(config.url, {
     method: "POST",
     headers: requestHeaders(request, config),
     body,
@@ -73,12 +96,13 @@ export async function forwardRpc(
 }
 
 export async function rpcCall(
+  env: Env,
   config: GatewayConfig,
   method: string,
   params: Record<string, unknown>,
   fetchImpl: FetchLike = fetch as FetchLike,
 ): Promise<Record<string, unknown>> {
-  const response = await fetchImpl(config.url, {
+  const response = await upstreamFetch(env, fetchImpl)(config.url, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -136,16 +160,16 @@ export async function aggregateDashboard(
   const config = upstreamConfig(env);
   const empty: Record<string, unknown> = {};
   const [summary, orders, events, plan] = await Promise.all([
-    rpcCall(config, "tools/call", { name: "get_sales_summary", arguments: {} }, fetchImpl).catch(
+    rpcCall(env, config, "tools/call", { name: "get_sales_summary", arguments: {} }, fetchImpl).catch(
       () => empty,
     ),
-    rpcCall(config, "tools/call", { name: "list_orders", arguments: { limit: 10 } }, fetchImpl).catch(
+    rpcCall(env, config, "tools/call", { name: "list_orders", arguments: { limit: 10 } }, fetchImpl).catch(
       () => empty,
     ),
-    rpcCall(config, "tools/call", { name: "list_recent_events", arguments: {} }, fetchImpl).catch(
+    rpcCall(env, config, "tools/call", { name: "list_recent_events", arguments: {} }, fetchImpl).catch(
       () => empty,
     ),
-    rpcCall(config, "tools/call", { name: "get_plan_usage", arguments: {} }, fetchImpl).catch(
+    rpcCall(env, config, "tools/call", { name: "get_plan_usage", arguments: {} }, fetchImpl).catch(
       () => empty,
     ),
   ]);
@@ -166,7 +190,7 @@ export async function widgetHtml(
   const config = upstreamConfig(env);
   const uri = `ui://stockroom/${name}.html`;
   try {
-    const result = await rpcCall(config, "resources/read", { uri }, fetchImpl);
+    const result = await rpcCall(env, config, "resources/read", { uri }, fetchImpl);
     const contents = (result.contents ?? []) as Array<{ text?: string; blob?: string }>;
     return contents[0]?.text ?? null;
   } catch {
@@ -175,24 +199,39 @@ export async function widgetHtml(
 }
 
 export function createGateway(env: Env, fetchImpl: FetchLike = fetch as FetchLike) {
+  const cors = corsConfig(env.ALLOWED_ORIGINS);
+
   return {
     async fetch(request: Request): Promise<Response> {
       const url = new URL(request.url);
+      const isApi = url.pathname.startsWith("/api/");
+
+      if (request.method === "OPTIONS" && isApi) {
+        return withCors(preflightResponse(request, cors), request, cors);
+      }
 
       if (url.pathname === "/api/mcp") {
-        return forwardRpc(request, env, fetchImpl);
+        return withCors(await forwardRpc(request, env, fetchImpl), request, cors);
       }
 
       if (url.pathname === "/api/dashboard" && request.method === "GET") {
         try {
-          return Response.json(await aggregateDashboard(env, fetchImpl));
+          return withCors(
+            Response.json(await aggregateDashboard(env, fetchImpl)),
+            request,
+            cors,
+          );
         } catch (error) {
-          return Response.json(
-            {
-              error: "upstream_error",
-              message: error instanceof Error ? error.message : String(error),
-            },
-            { status: 502 },
+          return withCors(
+            Response.json(
+              {
+                error: "upstream_error",
+                message: error instanceof Error ? error.message : String(error),
+              },
+              { status: 502 },
+            ),
+            request,
+            cors,
           );
         }
       }
@@ -201,23 +240,36 @@ export function createGateway(env: Env, fetchImpl: FetchLike = fetch as FetchLik
         const name = url.pathname.slice("/api/widgets/".length).replace(/\.html$/, "");
         const html = await widgetHtml(env, name, fetchImpl);
         if (!html) {
-          return Response.json({ error: "not_found", widget: name }, { status: 404 });
+          return withCors(
+            Response.json({ error: "not_found", widget: name }, { status: 404 }),
+            request,
+            cors,
+          );
         }
-        return new Response(html, {
-          headers: {
-            "content-type": "text/html; charset=utf-8",
-            "content-security-policy": "frame-ancestors 'self'",
-          },
-        });
+        return withCors(
+          new Response(html, {
+            headers: {
+              "content-type": "text/html; charset=utf-8",
+              "content-security-policy": "frame-ancestors 'self'",
+            },
+          }),
+          request,
+          cors,
+        );
       }
 
       if (url.pathname === "/api/config" && request.method === "GET") {
         const config = upstreamConfig(env);
-        return Response.json({
-          upstream: config.url,
-          audience: config.audience,
-          cacheTtl: config.cacheTtl,
-        });
+        return withCors(
+          Response.json({
+            upstream: config.url,
+            audience: config.audience,
+            cacheTtl: config.cacheTtl,
+            allowedOrigins: cors.allowedOrigins,
+          }),
+          request,
+          cors,
+        );
       }
 
       if (url.pathname === "/health") {
