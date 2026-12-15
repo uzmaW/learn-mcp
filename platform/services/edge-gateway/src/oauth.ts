@@ -108,6 +108,18 @@ export async function fetchAuth(
   return fetchImpl(url, init);
 }
 
+export async function fetchStockroom(
+  env: Env,
+  url: string,
+  init: { method?: string; headers?: Record<string, string>; body?: string },
+  fetchImpl: FetchLike,
+): Promise<Response> {
+  if (env.STOCKROOM && usesServiceBinding(url)) {
+    return env.STOCKROOM.fetch(new Request(url, init));
+  }
+  return fetchImpl(url, init);
+}
+
 export async function jwksFor(
   env: Env,
   fetchImpl: FetchLike = fetch as FetchLike,
@@ -141,6 +153,61 @@ export async function introspect(
   return body.active === true ? body : null;
 }
 
+/**
+ * A first-party client can sign in at the Stockroom and use its own session
+ * token. The gateway does not read the session table; it asks the Stockroom
+ * who the caller is and trusts that answer, because the Stockroom verifies
+ * the session before it replies.
+ */
+export async function identifyThroughStockroom(
+  env: Env,
+  token: string,
+  fetchImpl: FetchLike = fetch as FetchLike,
+): Promise<Identity | null> {
+  const upstream = env.UPSTREAM_URL ?? "";
+  let origin = "";
+  try {
+    origin = upstream ? new URL(upstream).origin : "";
+  } catch {
+    return null;
+  }
+  if (!origin) return null;
+  const url = `${origin}/api/auth/me`;
+  const response = await fetchStockroom(
+    env,
+    url,
+    { method: "GET", headers: { authorization: `Bearer ${token}` } },
+    fetchImpl,
+  ).catch(() => null);
+  if (!response || !response.ok) return null;
+  let body: {
+    userId?: string;
+    companyId?: string;
+    role?: string;
+    scopes?: string[];
+  };
+  try {
+    body = (await response.json()) as typeof body;
+  } catch {
+    return null;
+  }
+  if (!body.userId || !body.companyId) return null;
+  const scopes = body.scopes?.length ? body.scopes : ["mcp:tools"];
+  return {
+    subject: body.userId,
+    clientId: "stockroom-session",
+    scopes,
+    claims: {
+      iss: origin,
+      sub: body.userId,
+      aud: env.OAUTH_AUDIENCE ?? "",
+      scope: scopes.join(" "),
+      client_id: "stockroom-session",
+      exp: Math.floor(Date.now() / 1000) + 300,
+    },
+  };
+}
+
 export async function authenticate(
   request: Request,
   env: Env,
@@ -167,33 +234,41 @@ export async function authenticate(
   }
 
   const claims = decodeClaims(token);
-  if (!claims) return null;
-  if (typeof claims.exp !== "number" || claims.exp < Math.floor(Date.now() / 1000)) {
-    return null;
-  }
-  if (env.OAUTH_ISSUER && claims.iss !== env.OAUTH_ISSUER.replace(/\/$/, "")) {
-    return null;
-  }
-  if (env.OAUTH_AUDIENCE && claims.aud !== env.OAUTH_AUDIENCE) {
-    return null;
-  }
-  if (env.OAUTH_ISSUER) {
-    const verified = await (async () => {
-      try {
-        return await verifyWithJwks(token, await jwksFor(env, fetchImpl), fetchImpl);
-      } catch {
-        return false;
+  if (claims) {
+    const expired =
+      typeof claims.exp !== "number" || claims.exp < Math.floor(Date.now() / 1000);
+    const wrongIssuer =
+      Boolean(env.OAUTH_ISSUER) &&
+      claims.iss !== (env.OAUTH_ISSUER as string).replace(/\/$/, "");
+    const wrongAudience =
+      Boolean(env.OAUTH_AUDIENCE) && claims.aud !== env.OAUTH_AUDIENCE;
+    if (!expired && !wrongIssuer && !wrongAudience) {
+      let verified = false;
+      if (env.OAUTH_ISSUER) {
+        verified = await (async () => {
+          try {
+            return await verifyWithJwks(token, await jwksFor(env, fetchImpl), fetchImpl);
+          } catch {
+            return false;
+          }
+        })();
+        if (!verified) {
+          const active = await introspect(env, token, fetchImpl).catch(() => null);
+          verified = Boolean(active);
+        }
+      } else {
+        verified = true;
       }
-    })();
-    if (!verified) {
-      const active = await introspect(env, token, fetchImpl).catch(() => null);
-      if (!active) return null;
+      if (verified) {
+        return {
+          subject: claims.sub,
+          clientId: claims.client_id,
+          scopes: claims.scope.split(/\s+/).filter(Boolean),
+          claims,
+        };
+      }
     }
   }
-  return {
-    subject: claims.sub,
-    clientId: claims.client_id,
-    scopes: claims.scope.split(/\s+/).filter(Boolean),
-    claims,
-  };
+
+  return identifyThroughStockroom(env, token, fetchImpl);
 }

@@ -93,6 +93,31 @@ export async function run({ gateway, stockroom, dashboard, token }) {
     assert(!body.error, `tools/list failed: ${JSON.stringify(body.error)}`);
   });
 
+  await reporter.checkAsync("the gateway accepts a Stockroom session token", async () => {
+    const email = `e2e-${Date.now()}@platform.test`;
+    const signUp = await fetch(`${stockroom}/api/auth/sign-up`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password: "platform-e2e-2026", name: "E2E User" }),
+    });
+    assertEqual(signUp.status, 201, "sign-up status");
+    const session = await signUp.json();
+    const companyId = session.company?.id ?? session.companyId;
+    const { status, body } = await rpc(
+      `${gateway}/mcp`,
+      "tools/call",
+      { name: "whoami", arguments: {} },
+      { token: session.token },
+    );
+    assertEqual(status, 200, "status");
+    assert(!body.error, `tools/call failed: ${JSON.stringify(body.error)}`);
+    const text = String(body.result?.content?.[0]?.text ?? "");
+    assert(
+      text.includes(companyId),
+      `whoami should name the company ${companyId}: ${text}`,
+    );
+  });
+
   await reporter.checkAsync("the Stockroom server refuses a request without a token", async () => {
     const response = await fetch(`${stockroom}/mcp`, {
       method: "POST",

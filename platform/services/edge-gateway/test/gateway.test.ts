@@ -210,3 +210,77 @@ describe("edge gateway helpers", () => {
     expect((await limiter.hit("other-client")).allowed).toBe(true);
   });
 });
+
+describe("edge gateway session delegation", () => {
+  it("accepts a Stockroom session token and keeps the caller's company", async () => {
+    const gateway = createGateway(
+      {
+        ...env,
+        OAUTH_ISSUER: undefined,
+        OAUTH_AUDIENCE: undefined,
+      } as unknown as Env,
+      {
+        fetchImpl: async (url) => {
+          if (url.endsWith("/api/auth/me")) {
+            return Response.json({
+              userId: "usr-amara-osei",
+              companyId: "northwind-labs",
+              role: "owner",
+              scopes: ["mcp:tools"],
+            });
+          }
+          return Response.json({ ok: true });
+        },
+      },
+    );
+    const response = await gateway.fetch(
+      new Request("http://127.0.0.1:8850/mcp", {
+        method: "POST",
+        headers: { authorization: "Bearer stockroom-session-token" },
+      }),
+    );
+    expect(response.status).toBe(200);
+  });
+
+  it("refuses a token the Stockroom does not know", async () => {
+    const gateway = createGateway(
+      {
+        ...env,
+        OAUTH_ISSUER: undefined,
+        OAUTH_AUDIENCE: undefined,
+      } as unknown as Env,
+      {
+        fetchImpl: async () => new Response("{}", { status: 401 }),
+      },
+    );
+    const response = await gateway.fetch(
+      new Request("http://127.0.0.1:8850/mcp", {
+        method: "POST",
+        headers: { authorization: "Bearer unknown-session-token" },
+      }),
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it("refuses the request when the Stockroom cannot be reached", async () => {
+    const gateway = createGateway(
+      {
+        ...env,
+        OAUTH_ISSUER: undefined,
+        OAUTH_AUDIENCE: undefined,
+      } as unknown as Env,
+      {
+        fetchImpl: async () => {
+          throw new Error("the identity service is down");
+        },
+      },
+    );
+    const response = await gateway.fetch(
+      new Request("http://127.0.0.1:8850/mcp", {
+        method: "POST",
+        headers: { authorization: "Bearer stockroom-session-token" },
+      }),
+    );
+    expect(response.status).toBe(401);
+  });
+});

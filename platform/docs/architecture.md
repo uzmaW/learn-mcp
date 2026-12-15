@@ -106,7 +106,10 @@ This platform uses both, in the right places:
 1. **The browser is untrusted.** It may call the dashboard's origin and the
    gateway's origin. It gets nothing without a valid token.
 2. **The gateway is the policy enforcement point.** It checks the token, the
-   scope and the rate limit before anything else.
+   scope and the rate limit before anything else. It accepts three kinds of
+   token: the service token, an OAuth token it verifies against the JWKS, and
+   a Stockroom session token, which it hands to the MCP server to identify
+   (`/api/auth/me`) instead of reading the session table itself.
 3. **The MCP server trusts the token, not the network.** It verifies the
    signature against the authorization server's JWKS, so a caller cannot skip
    the gateway by reaching the server directly.
@@ -115,7 +118,9 @@ This platform uses both, in the right places:
    the only place that mints tokens.
 5. **One tenant per request.** The company comes from the verified token, and
    every data path is scoped to it. The token never carries a company the
-   caller can choose in the request body.
+   caller can choose in the request body. A Stockroom session token names the
+   company through the membership, so a person with two memberships still sees
+   one company per request.
 
 ## The shared contract
 
